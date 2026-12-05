@@ -450,7 +450,7 @@ export class BoardView {
     const x = this.px(c.col) + off[0] * s, y = this.py(c.row) + off[1] * s;
     if (c.kind === 'comet_obstacle') { D.comet(ctx, x, y, s); return; }
     const same = (dc: number, dr: number) => piece.some(p => p.col === c.col + dc && p.row === c.row + dr && p.pieceId === c.pieceId);
-    D.galaxyCell(ctx, c, x, y, s, same(1, 0), same(0, 1), same(-1, 0), same(0, -1), this.clock);
+    D.galaxyCell(ctx, c, x, y, s, { r: same(1, 0), d: same(0, 1), l: same(-1, 0), u: same(0, -1), ur: same(1, -1), dr: same(1, 1), dl: same(-1, 1), ul: same(-1, -1) }, this.clock);
     // The count badge sits on the first cell of the piece.
     const first = piece.reduce((a, p) => (p.row < a.row || (p.row === a.row && p.col < a.col) ? p : a), piece[0]!);
     D.galaxyDecor(ctx, c, x, y, s, c.pieceId !== undefined ? b.caps[c.pieceId] : undefined, !ghost ? first === c : first === c);

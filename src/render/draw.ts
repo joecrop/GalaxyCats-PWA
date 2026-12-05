@@ -110,15 +110,43 @@ function perimeter(x0: number, y0: number, w0: number, h0: number, r0: number, u
  * stardust lanes that stream around the rim, inner lanes faster. Sides that join another cell of the same piece
  * get no edge, so a multi-cell piece reads as one shape.
  */
-export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, joinR: boolean, joinD: boolean, joinL: boolean, joinU: boolean, t: number) {
+export interface GalaxyJoins { r: boolean; d: boolean; l: boolean; u: boolean; ur: boolean; dr: boolean; dl: boolean; ul: boolean }
+
+export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, j: GalaxyJoins, t: number) {
   const veiled = (c.reveal ?? 0) > 0;
   const pad = s * 0.06;
   const r0 = s * 0.2;
+  const joinR = j.r, joinD = j.d, joinL = j.l, joinU = j.u;
   // The body runs right up to the cell edge on joined sides, so a multi-cell piece is one unbroken shape.
   const X0 = x + (joinL ? 0 : pad), X1 = x + s - (joinR ? 0 : pad), Y0 = y + (joinU ? 0 : pad), Y1 = y + s - (joinD ? 0 : pad);
-  const w = X1 - X0, h = Y1 - Y0;
-  const rTL = joinL || joinU ? 0 : r0, rTR = joinR || joinU ? 0 : r0, rBR = joinR || joinD ? 0 : r0, rBL = joinL || joinD ? 0 : r0;
-  const body = () => { ctx.beginPath(); ctx.roundRect(X0, Y0, w, h, [rTL, rTR, rBR, rBL]); };
+  // corner kinds: 0 = square, 1 = rounded (open both sides), 2 = concave notch (joined both sides, diagonal missing)
+  const kTL = joinL && joinU ? (j.ul ? 0 : 2) : joinL || joinU ? 0 : 1;
+  const kTR = joinR && joinU ? (j.ur ? 0 : 2) : joinR || joinU ? 0 : 1;
+  const kBR = joinR && joinD ? (j.dr ? 0 : 2) : joinR || joinD ? 0 : 1;
+  const kBL = joinL && joinD ? (j.dl ? 0 : 2) : joinL || joinD ? 0 : 1;
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(X0 + (kTL === 1 ? r0 : 0), Y0);
+    if (kTR === 1) { ctx.lineTo(X1 - r0, Y0); ctx.arcTo(X1, Y0, X1, Y0 + r0, r0); }
+    else if (kTR === 2) { ctx.lineTo(X1 - pad, Y0); ctx.lineTo(X1 - pad, Y0 + pad); ctx.lineTo(X1, Y0 + pad); }
+    else ctx.lineTo(X1, Y0);
+    if (kBR === 1) { ctx.lineTo(X1, Y1 - r0); ctx.arcTo(X1, Y1, X1 - r0, Y1, r0); }
+    else if (kBR === 2) { ctx.lineTo(X1, Y1 - pad); ctx.lineTo(X1 - pad, Y1 - pad); ctx.lineTo(X1 - pad, Y1); }
+    else ctx.lineTo(X1, Y1);
+    if (kBL === 1) { ctx.lineTo(X0 + r0, Y1); ctx.arcTo(X0, Y1, X0, Y1 - r0, r0); }
+    else if (kBL === 2) { ctx.lineTo(X0 + pad, Y1); ctx.lineTo(X0 + pad, Y1 - pad); ctx.lineTo(X0, Y1 - pad); }
+    else ctx.lineTo(X0, Y1);
+    if (kTL === 1) { ctx.lineTo(X0, Y0 + r0); ctx.arcTo(X0, Y0, X0 + r0, Y0, r0); }
+    else if (kTL === 2) { ctx.lineTo(X0, Y0 + pad); ctx.lineTo(X0 + pad, Y0 + pad); ctx.lineTo(X0 + pad, Y0); }
+    else ctx.lineTo(X0, Y0);
+    ctx.closePath();
+  };
+  // Where one side is joined, the other open and the diagonal cell belongs to the piece, the open edge stops
+  // r0 - pad short so it can bend into the concave fillet drawn by the neighbouring cell.
+  const trim = r0 - pad;
+  const lines = { tl: !joinU && joinL && j.ul ? trim : 0, tr: !joinU && joinR && j.ur ? trim : 0, rt: !joinR && joinU && j.ur ? trim : 0, rb: !joinR && joinD && j.dr ? trim : 0,
+    br: !joinD && joinR && j.dr ? trim : 0, bl: !joinD && joinL && j.dl ? trim : 0, lb: !joinL && joinD && j.dl ? trim : 0, lt: !joinL && joinU && j.ul ? trim : 0 };
+  const rr = (k: number) => (k === 1 ? r0 : 0);
   if (veiled) {
     const g = ctx.createLinearGradient(x, y, x, y + s);
     g.addColorStop(0, '#b8b8c0');
@@ -128,11 +156,12 @@ export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y:
     ctx.fill();
     ctx.strokeStyle = '#6d6d78';
     ctx.lineWidth = Math.max(1.5, s * 0.04);
-    edgeLines(ctx, X0, Y0, X1, Y1, rTL, rTR, rBR, rBL, joinU, joinR, joinD, joinL);
+    edgeLines(ctx, X0, Y0, X1, Y1, rr(kTL), rr(kTR), rr(kBR), rr(kBL), joinU, joinR, joinD, joinL, lines);
     return;
   }
   const col = rgbOf(c.color);
   const band = s * 0.27;
+  const w = X1 - X0, h = Y1 - Y0;
   const seed = strHash(`${c.pieceId ?? ''}|${c.color}`);
   const time = t / 1000;
   ctx.fillStyle = '#02020a';
@@ -217,21 +246,50 @@ export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y:
   ctx.lineWidth = Math.max(1.2, s * 0.03);
   ctx.lineCap = 'butt';
   ctx.strokeStyle = rgba(lift(col, 0.3), 0.9);
-  edgeLines(ctx, X0, Y0, X1, Y1, rTL, rTR, rBR, rBL, joinU, joinR, joinD, joinL);
+  edgeLines(ctx, X0, Y0, X1, Y1, rr(kTL), rr(kTR), rr(kBR), rr(kBL), joinU, joinR, joinD, joinL, lines);
   ctx.restore();
+  // concave corners: a fillet with the same radius as the outer corners, so the outline is one smooth loop
+  for (const [kind, h2, v2] of [[kTL, -1, -1], [kTR, 1, -1], [kBR, 1, 1], [kBL, -1, 1]] as const) {
+    if (kind !== 2) continue;
+    const pcx = h2 > 0 ? X1 - pad : X0 + pad, pcy = v2 > 0 ? Y1 - pad : Y0 + pad;
+    const ccx = pcx + h2 * r0, ccy = pcy + v2 * r0;
+    const a1 = Math.atan2(-v2 * r0, 0), a2 = Math.atan2(0, -h2 * r0);
+    let d = a2 - a1;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d <= -Math.PI) d += Math.PI * 2;
+    const spandrel = () => { ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.lineTo(ccx, ccy - v2 * r0); ctx.arc(ccx, ccy, r0, a1, a2, d < 0); ctx.closePath(); };
+    ctx.save();
+    ctx.fillStyle = '#02020a';
+    spandrel();
+    ctx.fill();
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    ctx.arc(ccx, ccy, r0, a1, a2, d < 0);
+    for (let k = 4; k >= 1; k--) { ctx.lineWidth = (band * 1.2 * k) / 4; ctx.strokeStyle = rgba(col, 0.09); ctx.stroke(); }
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ccx, ccy, r0, a1, a2, d < 0);
+    ctx.lineWidth = Math.max(1.2, s * 0.03);
+    ctx.strokeStyle = rgba(lift(col, 0.3), 0.9);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 /** Strokes the sides of a rounded rect that are not joined to a neighbour, with arcs at fully-open corners. */
-function edgeLines(ctx: CanvasRenderingContext2D, X0: number, Y0: number, X1: number, Y1: number, rTL: number, rTR: number, rBR: number, rBL: number, jU: boolean, jR: boolean, jD: boolean, jL: boolean) {
+function edgeLines(ctx: CanvasRenderingContext2D, X0: number, Y0: number, X1: number, Y1: number, rTL: number, rTR: number, rBR: number, rBL: number, jU: boolean, jR: boolean, jD: boolean, jL: boolean,
+  tr: { tl: number; tr: number; rt: number; rb: number; br: number; bl: number; lb: number; lt: number }) {
   const HP = Math.PI / 2;
   ctx.beginPath();
-  if (!jU) { ctx.moveTo(X0 + rTL, Y0); ctx.lineTo(X1 - rTR, Y0); }
+  if (!jU) { ctx.moveTo(X0 + rTL + tr.tl, Y0); ctx.lineTo(X1 - rTR - tr.tr, Y0); }
   if (rTR) { ctx.moveTo(X1 - rTR, Y0); ctx.arc(X1 - rTR, Y0 + rTR, rTR, -HP, 0); }
-  if (!jR) { ctx.moveTo(X1, Y0 + rTR); ctx.lineTo(X1, Y1 - rBR); }
+  if (!jR) { ctx.moveTo(X1, Y0 + rTR + tr.rt); ctx.lineTo(X1, Y1 - rBR - tr.rb); }
   if (rBR) { ctx.moveTo(X1, Y1 - rBR); ctx.arc(X1 - rBR, Y1 - rBR, rBR, 0, HP); }
-  if (!jD) { ctx.moveTo(X1 - rBR, Y1); ctx.lineTo(X0 + rBL, Y1); }
+  if (!jD) { ctx.moveTo(X1 - rBR - tr.br, Y1); ctx.lineTo(X0 + rBL + tr.bl, Y1); }
   if (rBL) { ctx.moveTo(X0 + rBL, Y1); ctx.arc(X0 + rBL, Y1 - rBL, rBL, HP, Math.PI); }
-  if (!jL) { ctx.moveTo(X0, Y1 - rBL); ctx.lineTo(X0, Y0 + rTL); }
+  if (!jL) { ctx.moveTo(X0, Y1 - rBL - tr.lb); ctx.lineTo(X0, Y0 + rTL + tr.lt); }
   if (rTL) { ctx.moveTo(X0, Y0 + rTL); ctx.arc(X0 + rTL, Y0 + rTL, rTL, Math.PI, Math.PI * 1.5); }
   ctx.stroke();
 }
