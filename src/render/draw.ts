@@ -113,49 +113,46 @@ function perimeter(x0: number, y0: number, w0: number, h0: number, r0: number, u
 export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, joinR: boolean, joinD: boolean, joinL: boolean, joinU: boolean, t: number) {
   const veiled = (c.reveal ?? 0) > 0;
   const pad = s * 0.06;
-  const w = s - pad * 2;
   const r0 = s * 0.2;
+  // The body runs right up to the cell edge on joined sides, so a multi-cell piece is one unbroken shape.
+  const X0 = x + (joinL ? 0 : pad), X1 = x + s - (joinR ? 0 : pad), Y0 = y + (joinU ? 0 : pad), Y1 = y + s - (joinD ? 0 : pad);
+  const w = X1 - X0, h = Y1 - Y0;
+  const rTL = joinL || joinU ? 0 : r0, rTR = joinR || joinU ? 0 : r0, rBR = joinR || joinD ? 0 : r0, rBL = joinL || joinD ? 0 : r0;
+  const body = () => { ctx.beginPath(); ctx.roundRect(X0, Y0, w, h, [rTL, rTR, rBR, rBL]); };
   if (veiled) {
     const g = ctx.createLinearGradient(x, y, x, y + s);
     g.addColorStop(0, '#b8b8c0');
     g.addColorStop(1, '#9a9aa6');
     ctx.fillStyle = g;
+    body();
+    ctx.fill();
     ctx.strokeStyle = '#6d6d78';
     ctx.lineWidth = Math.max(1.5, s * 0.04);
-    roundRect(ctx, x + pad, y + pad, w, w, r0);
-    ctx.fill();
-    ctx.stroke();
-    if (joinR) { ctx.fillStyle = '#9a9aa6'; ctx.fillRect(x + s - pad - 1, y + pad + s * 0.08, pad * 2 + 2, w - s * 0.16); }
-    if (joinD) { ctx.fillStyle = '#9a9aa6'; ctx.fillRect(x + pad + s * 0.08, y + s - pad - 1, w - s * 0.16, pad * 2 + 2); }
+    edgeLines(ctx, X0, Y0, X1, Y1, rTL, rTR, rBR, rBL, joinU, joinR, joinD, joinL);
     return;
   }
   const col = rgbOf(c.color);
   const band = s * 0.27;
-  const px = x + pad, py = y + pad;
   const seed = strHash(`${c.pieceId ?? ''}|${c.color}`);
   const time = t / 1000;
-  // black body (and the bridges to joined neighbours)
   ctx.fillStyle = '#02020a';
-  roundRect(ctx, px, py, w, w, r0);
+  body();
   ctx.fill();
-  if (joinR) ctx.fillRect(x + s - pad - 1, y + pad + s * 0.08, pad * 2 + 2, w - s * 0.16);
-  if (joinD) ctx.fillRect(x + pad + s * 0.08, y + s - pad - 1, w - s * 0.16, pad * 2 + 2);
 
   ctx.save();
-  roundRect(ctx, px, py, w, w, r0);
+  body();
   ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
   // inner rim light: layered strokes falling off inward
-  roundRect(ctx, px, py, w, w, r0);
+  body();
   for (let k = 6; k >= 1; k--) {
     ctx.lineWidth = (band * 2 * k) / 6;
     ctx.strokeStyle = rgba(col, 0.075);
     ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
-  // joined sides: wipe the rim so the piece reads as one body
+  // joined sides: fade the rim out toward the join so the piece reads as one body
   const m = band + pad;
-  const gap = s * 0.08;
   const fade = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
     const g = ctx.createLinearGradient(x0, y0, x1, y1);
     g.addColorStop(0, '#02020a');
@@ -164,21 +161,21 @@ export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y:
     ctx.fillStyle = g;
     ctx.fillRect(rx, ry, rw, rh);
   };
-  if (joinR) fade(x + s, 0, x + s - m, 0, x + s - m, y, m + pad, s);
-  if (joinL) fade(x, 0, x + m, 0, x, y, m + pad, s);
-  if (joinD) fade(0, y + s, 0, y + s - m, x, y + s - m, s, m + pad);
-  if (joinU) fade(0, y, 0, y + m, x, y, s, m + pad);
+  if (joinR) fade(x + s, 0, x + s - m, 0, x + s - m, y, m, s);
+  if (joinL) fade(x, 0, x + m, 0, x, y, m, s);
+  if (joinD) fade(0, y + s, 0, y + s - m, x, y + s - m, s, m);
+  if (joinU) fade(0, y, 0, y + m, x, y, s, m);
   ctx.globalCompositeOperation = 'lighter';
   const skip = (qx: number, qy: number) => {
-    const inStraightY = qy > py + r0 && qy < py + w - r0, inStraightX = qx > px + r0 && qx < px + w - r0;
-    return (joinR && inStraightY && qx > px + w - m) || (joinL && inStraightY && qx < px + m) ||
-      (joinD && inStraightX && qy > py + w - m) || (joinU && inStraightX && qy < py + m);
+    const inStraightY = qy > Y0 + r0 && qy < Y1 - r0, inStraightX = qx > X0 + r0 && qx < X1 - r0;
+    return (joinR && inStraightY && qx > X1 - m) || (joinL && inStraightY && qx < X0 + m) ||
+      (joinD && inStraightX && qy > Y1 - m) || (joinU && inStraightX && qy < Y0 + m);
   };
   // nebula clouds
   for (let i = 0; i < 5; i++) {
     const u = hash01(seed, i) + time * (hash01(seed, i + 40) - 0.5) * 0.05;
     const d = band * (0.05 + hash01(seed, i + 10) * 0.55) + band * 0.06 * Math.sin(time * 0.7 + i * 2);
-    const [qx, qy] = perimeter(px, py, w, w, r0, u, d);
+    const [qx, qy] = perimeter(X0, Y0, w, h, r0, u, d);
     if (skip(qx, qy)) continue;
     const cc = hueShift(col, (hash01(seed, i + 20) - 0.5) * 70), rad = s * (0.13 + hash01(seed, i + 30) * 0.1);
     const g = ctx.createRadialGradient(qx, qy, 0, qx, qy, rad);
@@ -194,7 +191,7 @@ export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y:
     for (let i = 0; i < per; i++) {
       const k = l * 1000 + i;
       const u = hash01(seed, k + 100) + time * speed;
-      const [qx, qy] = perimeter(px, py, w, w, r0, u, Math.max(1, dBase + (hash01(seed, k + 200) - 0.5) * s * 0.05));
+      const [qx, qy] = perimeter(X0, Y0, w, h, r0, u, Math.max(1, dBase + (hash01(seed, k + 200) - 0.5) * s * 0.05));
       if (skip(qx, qy)) continue;
       const tw = 0.55 + 0.45 * Math.sin(time * 3 + hash01(seed, k + 300) * 6.28);
       ctx.fillStyle = rgba(lift(col, 0.65 * (1 - f)), (0.3 + 0.6 * (1 - f)) * tw);
@@ -204,7 +201,7 @@ export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y:
   }
   // one travelling glint
   {
-    const [qx, qy] = perimeter(px, py, w, w, r0, hash01(seed, 7) + time * 0.09, band * 0.18);
+    const [qx, qy] = perimeter(X0, Y0, w, h, r0, hash01(seed, 7) + time * 0.09, band * 0.18);
     if (!skip(qx, qy)) {
       const rad = s * 0.1, g = ctx.createRadialGradient(qx, qy, 0, qx, qy, rad);
       g.addColorStop(0, 'rgba(255,255,255,0.95)');
@@ -215,19 +212,28 @@ export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y:
     }
   }
   ctx.restore();
-  // crisp edge line, interrupted by the joins
+  // complete border on every open side; joined sides have none, so the piece outline is one closed loop
   ctx.save();
-  roundRect(ctx, px, py, w, w, r0);
   ctx.lineWidth = Math.max(1.2, s * 0.03);
+  ctx.lineCap = 'butt';
   ctx.strokeStyle = rgba(lift(col, 0.3), 0.9);
-  ctx.stroke();
+  edgeLines(ctx, X0, Y0, X1, Y1, rTL, rTR, rBR, rBL, joinU, joinR, joinD, joinL);
   ctx.restore();
-  // paint the joins over the line so no seam shows between cells of one piece
-  ctx.fillStyle = '#02020a';
-  if (joinR) ctx.fillRect(x + s - pad - 2, py + gap - 0.5, pad * 2 + 4, w - gap * 2 + 1);
-  if (joinD) ctx.fillRect(px + gap - 0.5, y + s - pad - 2, w - gap * 2 + 1, pad * 2 + 4);
-  if (joinL) ctx.fillRect(x - pad - 2, py + gap - 0.5, pad * 2 + 4, w - gap * 2 + 1);
-  if (joinU) ctx.fillRect(px + gap - 0.5, y - pad - 2, w - gap * 2 + 1, pad * 2 + 4);
+}
+
+/** Strokes the sides of a rounded rect that are not joined to a neighbour, with arcs at fully-open corners. */
+function edgeLines(ctx: CanvasRenderingContext2D, X0: number, Y0: number, X1: number, Y1: number, rTL: number, rTR: number, rBR: number, rBL: number, jU: boolean, jR: boolean, jD: boolean, jL: boolean) {
+  const HP = Math.PI / 2;
+  ctx.beginPath();
+  if (!jU) { ctx.moveTo(X0 + rTL, Y0); ctx.lineTo(X1 - rTR, Y0); }
+  if (rTR) { ctx.moveTo(X1 - rTR, Y0); ctx.arc(X1 - rTR, Y0 + rTR, rTR, -HP, 0); }
+  if (!jR) { ctx.moveTo(X1, Y0 + rTR); ctx.lineTo(X1, Y1 - rBR); }
+  if (rBR) { ctx.moveTo(X1, Y1 - rBR); ctx.arc(X1 - rBR, Y1 - rBR, rBR, 0, HP); }
+  if (!jD) { ctx.moveTo(X1 - rBR, Y1); ctx.lineTo(X0 + rBL, Y1); }
+  if (rBL) { ctx.moveTo(X0 + rBL, Y1); ctx.arc(X0 + rBL, Y1 - rBL, rBL, HP, Math.PI); }
+  if (!jL) { ctx.moveTo(X0, Y1 - rBL); ctx.lineTo(X0, Y0 + rTL); }
+  if (rTL) { ctx.moveTo(X0, Y0 + rTL); ctx.arc(X0 + rTL, Y0 + rTL, rTL, Math.PI, Math.PI * 1.5); }
+  ctx.stroke();
 }
 
 export function galaxyDecor(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, cap: number | undefined, showCap: boolean) {
