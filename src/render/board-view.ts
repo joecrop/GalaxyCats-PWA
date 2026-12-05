@@ -6,8 +6,7 @@ import { DELTA, type Absorbed, type Board, type Cat, type Cell, type Dir, type R
 import * as D from './draw';
 import { colorCss } from './palette';
 
-const AXIS_THRESHOLD_PX = 8; // docs/features/02-slide-input.md
-const DOMINANCE = 1.2;
+const STEP_AT = 0.55; // finger must be this far (in cells) past the piece to take the next step
 const RUBBER = 0.35;
 const SLIDE_MS = 130;
 const ABSORB_MS = 340;
@@ -22,7 +21,15 @@ export interface BoardEvents {
 
 interface Ghost { cat: Cat | { color: number; starred: boolean; clearsBarriers: boolean; barrierColor?: number; id: number; col: number; row: number; hidden: boolean; spawn: number }; col: number; row: number; t0: number }
 interface Spark { x: number; y: number; vx: number; vy: number; t0: number; color: number }
-interface Drag { anchor: Cell; unit: Cell[]; startX: number; startY: number; dir: Dir | null; off: number; steps: Partial<Record<Dir, number>> }
+interface Step { dir: Dir; board: Board; at: { col: number; row: number } }
+/** Free drag: the piece walks toward the finger one legal cell at a time on a scratch board; release commits the route as one move. */
+interface Drag {
+  origin: { col: number; row: number }; before: Board; unit0: Cell[];
+  startX: number; startY: number;
+  stack: Step[]; board: Board; at: { col: number; row: number }; unit: Cell[];
+  tx: number; ty: number; rx: number; ry: number; attempted: boolean;
+  legal: Record<Dir, boolean>;
+}
 
 export class BoardView {
   private ctx: CanvasRenderingContext2D;
@@ -138,34 +145,81 @@ export class BoardView {
     if (cell.kind !== 'dock' && cell.kind !== 'comet_obstacle') return;
     if (!isSlidable(cell)) { this.shake = { col, row, t0: performance.now() }; this.ev.onIllegal(); this.kick(); return; }
     this.canvas.setPointerCapture(e.pointerId);
-    this.drag = { anchor: cell, unit: pieceCells(cell, b) as Cell[], startX: e.clientX, startY: e.clientY, dir: null, off: 0, steps: {} };
+    const unit = pieceCells(cell, b) as Cell[];
+    const d: Drag = {
+      origin: { col: cell.col, row: cell.row }, before: b, unit0: unit, startX: e.clientX, startY: e.clientY,
+      stack: [], board: b, at: { col: cell.col, row: cell.row }, unit,
+      tx: 0, ty: 0, rx: 0, ry: 0, attempted: false, legal: { L: false, R: false, U: false, D: false },
+    };
+    this.drag = d;
+    this.refreshLegal(d);
     this.ev.onDragStart?.();
     this.kick();
   };
 
-  private stepsFor(d: Drag, dir: Dir): number {
-    let n = d.steps[dir];
-    if (n === undefined) {
-      n = applySlide({ col: d.anchor.col, row: d.anchor.row, dir, mag: Math.max(this.game.board.cols, this.game.board.rows) }, this.game.board).steps;
-      d.steps[dir] = n;
-    }
-    return n;
+  private refreshLegal(d: Drag) {
+    for (const dir of ['L', 'R', 'U', 'D'] as Dir[]) d.legal[dir] = this.tryStep(d.board, d.at, dir) !== null;
+  }
+
+  /** One-cell slide on the scratch board, or null if the rules refuse it. */
+  private tryStep(board: Board, at: { col: number; row: number }, dir: Dir): Step | null {
+    const r = applySlide({ col: at.col, row: at.row, dir, mag: 1 }, board, false, false);
+    if (r.steps === 0) return null;
+    const [dc, dr] = DELTA[dir];
+    return { dir, board: r.board, at: { col: at.col + dc, row: at.row + dr } };
+  }
+
+  private setBoard(d: Drag, board: Board, at: { col: number; row: number }) {
+    d.board = board;
+    d.at = at;
+    const cell = board.cells[idx(board, at.col, at.row)];
+    d.unit = cell ? (pieceCells(cell, board) as Cell[]) : d.unit;
+    this.refreshLegal(d);
   }
 
   private move = (e: PointerEvent) => {
     const d = this.drag;
     if (!d) return;
-    const dx = e.clientX - d.startX, dy = e.clientY - d.startY;
-    const ax = Math.abs(dx), ay = Math.abs(dy);
-    if (Math.max(ax, ay) < AXIS_THRESHOLD_PX) { d.dir = null; d.off = 0; this.kick(); return; }
-    let dir = d.dir;
-    if (ax > ay * DOMINANCE) dir = dx > 0 ? 'R' : 'L';
-    else if (ay > ax * DOMINANCE) dir = dy > 0 ? 'D' : 'U';
-    if (!dir) return;
-    d.dir = dir;
-    const raw = (dir === 'L' || dir === 'R' ? ax : ay) / this.cs;
-    const max = this.stepsFor(d, dir);
-    d.off = raw <= max ? raw : max + Math.min(0.45, (raw - max) * RUBBER);
+    d.tx = (e.clientX - d.startX) / this.cs;
+    d.ty = (e.clientY - d.startY) / this.cs;
+    for (let guard = 0; guard < 64; guard++) {
+      const dispX = d.at.col - d.origin.col, dispY = d.at.row - d.origin.row;
+      const rx = d.tx - dispX, ry = d.ty - dispY;
+      // Reverse the last step when the finger comes back past it.
+      const last = d.stack[d.stack.length - 1];
+      if (last) {
+        const [lc, lr] = DELTA[last.dir];
+        if (lc * rx + lr * ry <= -STEP_AT) {
+          d.stack.pop();
+          const prev = d.stack[d.stack.length - 1];
+          this.setBoard(d, prev ? prev.board : d.before, prev ? prev.at : d.origin);
+          continue;
+        }
+      }
+      const want: { dir: Dir; v: number }[] = [];
+      if (Math.abs(rx) >= STEP_AT) want.push({ dir: rx > 0 ? 'R' : 'L', v: Math.abs(rx) });
+      if (Math.abs(ry) >= STEP_AT) want.push({ dir: ry > 0 ? 'D' : 'U', v: Math.abs(ry) });
+      want.sort((p, q) => q.v - p.v);
+      let stepped = false;
+      for (const w of want) {
+        const st = this.tryStep(d.board, d.at, w.dir);
+        if (!st) continue;
+        d.stack.push(st);
+        this.setBoard(d, st.board, st.at);
+        stepped = true;
+        break;
+      }
+      if (!stepped) { if (want.length) d.attempted = true; break; }
+    }
+    const dispX = d.at.col - d.origin.col, dispY = d.at.row - d.origin.row;
+    const ease = (r: number, dirPos: Dir, dirNeg: Dir) => {
+      const dir = r >= 0 ? dirPos : dirNeg;
+      const v = Math.abs(r);
+      const out = d.legal[dir] ? Math.min(v, STEP_AT) : Math.min(0.3, v * RUBBER);
+      return r >= 0 ? out : -out;
+    };
+    d.rx = ease(d.tx - dispX, 'R', 'L');
+    d.ry = ease(d.ty - dispY, 'D', 'U');
     this.kick();
   };
 
@@ -174,21 +228,20 @@ export class BoardView {
     if (!d) return;
     this.drag = null;
     this.canvas.releasePointerCapture?.(e.pointerId);
-    if (!d.dir) { this.kick(); return; }
-    const dir = d.dir;
-    const max = this.stepsFor(d, dir);
-    const raw = d.off;
-    const wanted = raw < 0.5 ? 0 : Math.round(raw);
-    const mag = Math.min(wanted, max);
-    if (mag < 1) {
-      if (wanted >= 1 && max === 0) { this.shake = { col: d.anchor.col, row: d.anchor.row, t0: performance.now() }; this.ev.onIllegal(); }
+    if (d.stack.length === 0) {
+      if (d.attempted) { this.shake = { col: d.origin.col, row: d.origin.row, t0: performance.now() }; this.ev.onIllegal(); }
       this.kick();
       return;
     }
-    const boardBefore = this.game.board;
-    const result = this.game.apply({ col: d.anchor.col, row: d.anchor.row, dir, mag });
+    const legs: { dir: Dir; mag: number }[] = [];
+    for (const st of d.stack) {
+      const l = legs[legs.length - 1];
+      if (l && l.dir === st.dir) l.mag++;
+      else legs.push({ dir: st.dir, mag: 1 });
+    }
+    const result = this.game.applyLegs(d.origin, legs);
     if (!result) { this.ev.onIllegal(); this.kick(); return; }
-    this.startMoveAnimation(boardBefore, d, dir, raw, mag, result);
+    this.startMoveAnimation(d.before, d, result);
     this.ev.onMove(result);
     this.kick();
   };
@@ -196,30 +249,31 @@ export class BoardView {
   private cancel = () => { this.drag = null; this.kick(); };
 
   // ---- animation ----
-  private startMoveAnimation(before: Board, d: Drag, dir: Dir, rawOff: number, mag: number, r: ResolveResult) {
+  private startMoveAnimation(before: Board, d: Drag, r: ResolveResult) {
     const now = performance.now();
     const after = this.game.board;
-    const [dc, dr] = DELTA[dir];
+    const mx = d.at.col - d.origin.col, my = d.at.row - d.origin.row; // committed displacement
+    const vx = mx + d.rx, vy = my + d.ry; // where it was on screen at release
     const cells = new Map<number, [number, number]>();
     const key = (c: number, rr: number) => rr * 100 + c;
 
     // Where the player released it vs where it finally sits (conveyor rides carry it further).
     const ridden = r.conveyorShifts.length > 0;
     const vanishedIds = new Set<string>();
-    for (const u of d.unit) {
-      const shift = r.conveyorShifts.find(s => s.fromCol === u.col + dc * mag && s.fromRow === u.row + dr * mag);
-      const fc = u.col + dc * mag + (shift ? shift.toCol - shift.fromCol : 0);
-      const fr = u.row + dr * mag + (shift ? shift.toRow - shift.fromRow : 0);
+    for (const u of d.unit0) {
+      const shift = r.conveyorShifts.find(s => s.fromCol === u.col + mx && s.fromRow === u.row + my);
+      const fc = u.col + mx + (shift ? shift.toCol - shift.fromCol : 0);
+      const fr = u.row + my + (shift ? shift.toRow - shift.fromRow : 0);
       const there = after.cells[idx(after, fc, fr)];
       if (!there || there.pieceId !== u.pieceId || there.kind !== u.kind) { if (u.pieceId) vanishedIds.add(u.pieceId); continue; }
-      cells.set(key(fc, fr), [u.col + dc * rawOff - fc, u.row + dr * rawOff - fr]);
+      cells.set(key(fc, fr), [u.col + vx - fc, u.row + vy - fr]);
     }
     for (const s of r.asteroidShifts) cells.set(key(s.toCol, s.toRow), [s.fromCol - s.toCol, s.fromRow - s.toRow]);
     this.slideAnim = { cells, t0: now, dur: SLIDE_MS + (ridden ? 160 : 0) };
 
     // A galaxy that filled up disappears: keep drawing it, sliding into place, fading out.
     const vanished = before.cells.filter(c => c.kind === 'dock' && c.pieceId !== undefined && vanishedIds.has(c.pieceId));
-    if (vanished.length) this.ghostPieces.push({ cells: vanished, bx: dc * rawOff, by: dr * rawOff, dx: dc * (mag - rawOff), dy: dr * (mag - rawOff), t0: now });
+    if (vanished.length) this.ghostPieces.push({ cells: vanished, bx: vx, by: vy, dx: mx - vx, dy: my - vy, t0: now });
 
     for (const a of r.absorbed) this.addAbsorb(a, before, now);
   }
@@ -261,7 +315,7 @@ export class BoardView {
 
   private draw(now: number) {
     const ctx = this.ctx;
-    const b = this.game.board;
+    const b = this.drag?.board ?? this.game.board;
     const s = this.cs;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.cssW, this.cssH);
@@ -281,10 +335,7 @@ export class BoardView {
     // offsets for cells in motion
     const dragOff = new Map<number, [number, number]>();
     const dr0 = this.drag;
-    if (dr0?.dir) {
-      const [dc, dr] = DELTA[dr0.dir];
-      for (const u of dr0.unit) dragOff.set(u.row * 100 + u.col, [dc * dr0.off, dr * dr0.off]);
-    }
+    if (dr0) for (const u of dr0.unit) dragOff.set(u.row * 100 + u.col, [dr0.rx, dr0.ry]);
     const anim = this.slideAnim;
     const animP = anim ? 1 - this.ease((now - anim.t0) / anim.dur) : 0;
     const offsetOf = (cell: Cell): [number, number] => {

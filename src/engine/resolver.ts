@@ -1,7 +1,7 @@
 // Port of Swift `Resolver.applyAndResolve`: slide + per-move counters + outcome.
 import { idx } from './board';
 import { applyElevatorPickups, applySlide, removeCompleted } from './slide';
-import type { Absorbed, Board, Cat, Move, ResolveResult } from './types';
+import type { Absorbed, Board, Cat, Dir, Move, ResolveResult, Shift } from './types';
 import { emptyCell } from './board';
 
 /** Barricade / Shield Bulkhead: forcefield with `anyCat` loses charge per cat collected. */
@@ -69,12 +69,41 @@ export function tickFuses(b: Board, galaxies: number): string | undefined {
  * blocker until the next slide.
  */
 export function applyAndResolve(move: Move, board: Board): ResolveResult {
-  const slide = applySlide(move, board, false);
-  if (slide.steps === 0) {
+  return applyAndResolveLegs({ col: move.col, row: move.row }, [{ dir: move.dir, mag: move.mag }], board);
+}
+
+/**
+ * One player action made of several single-axis legs (a free drag, e.g. left, down, left). The piece is tracked by id
+ * between legs; a leg that cannot move at all ends the route. Legs run without the removal pass, so a galaxy that
+ * fills mid-route keeps sliding to the release point; then pickups, removal and counters run once for the whole move.
+ */
+export function applyAndResolveLegs(anchor: { col: number; row: number }, legs: { dir: Dir; mag: number }[], board: Board): ResolveResult {
+  const pieceId = board.cells[idx(board, anchor.col, anchor.row)]?.pieceId;
+  let cur = board;
+  let at = { ...anchor };
+  const absorbed0: Absorbed[] = [];
+  const asteroidShifts: Shift[] = [];
+  const conveyorShifts: (Shift & { dir: Dir })[] = [];
+  const switchesFlipped: { lane: string; dir: Dir }[] = [];
+  let moved = false;
+  for (const leg of legs) {
+    const slide = applySlide({ col: at.col, row: at.row, dir: leg.dir, mag: leg.mag }, cur, false);
+    if (slide.steps === 0) break;
+    moved = true;
+    cur = slide.board;
+    absorbed0.push(...slide.absorbed);
+    asteroidShifts.push(...slide.asteroidShifts);
+    conveyorShifts.push(...slide.conveyorShifts);
+    switchesFlipped.push(...slide.switchesFlipped);
+    const here = pieceId === undefined ? undefined : cur.cells.find(c => c.pieceId === pieceId);
+    if (!here) break;
+    at = { col: here.col, row: here.row };
+  }
+  if (!moved) {
     return { board, legal: false, outcome: board.cats.length === 0 ? { kind: 'won' } : { kind: 'ongoing' }, absorbed: [], removed: [], asteroidShifts: [], conveyorShifts: [], switchesFlipped: [] };
   }
-  const nb = slide.board;
-  const absorbed: Absorbed[] = [...slide.absorbed, ...applyElevatorPickups(nb)];
+  const nb = cur;
+  const absorbed: Absorbed[] = [...absorbed0, ...applyElevatorPickups(nb)];
   const removed = removeCompleted(nb);
 
   // Counters use the whole move's totals: cats before vs after (slide, cascade and pickups all count).
@@ -89,10 +118,7 @@ export function applyAndResolve(move: Move, board: Board): ResolveResult {
     if (nb.cats.length > 0) detonated = tickFuses(nb, removed.length);
   }
 
-  const base = {
-    board: nb, legal: true, absorbed, removed, asteroidShifts: slide.asteroidShifts,
-    conveyorShifts: slide.conveyorShifts, switchesFlipped: slide.switchesFlipped,
-  };
+  const base = { board: nb, legal: true, absorbed, removed, asteroidShifts, conveyorShifts, switchesFlipped };
   if (nb.cats.length === 0) return { ...base, outcome: { kind: 'won' } };
   if (detonated !== undefined) return { ...base, outcome: { kind: 'detonated', pieceId: detonated } };
   return { ...base, outcome: { kind: 'ongoing' } };

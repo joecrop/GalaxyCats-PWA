@@ -1,7 +1,7 @@
 // One level attempt: current board, undo history, move count, stars. Pure state, no DOM or timers.
 import { buildBoard } from './board';
-import { applyAndResolve } from './resolver';
-import type { Board, Move, Outcome, ResolveResult } from './types';
+import { applyAndResolve, applyAndResolveLegs } from './resolver';
+import type { Board, Dir, Move, Outcome, ResolveResult } from './types';
 import type { PackLevel } from '../levels/pack-format';
 
 /** Moves-only stars (changelog v0.31): 1 for finishing, 2 within par, 3 at the optimal move count. */
@@ -40,6 +40,17 @@ export class Game {
   apply(move: Move): ResolveResult | null {
     if (this.finished) return null;
     const r = applyAndResolve(move, this.board);
+    if (!r.legal) return null;
+    this.history.push(this.board);
+    this.board = r.board;
+    this.outcome = r.outcome;
+    return r;
+  }
+
+  /** A free drag: several single-axis legs from one piece, counted and undone as ONE move. */
+  applyLegs(anchor: { col: number; row: number }, legs: { dir: Dir; mag: number }[]): ResolveResult | null {
+    if (this.finished || legs.length === 0) return null;
+    const r = applyAndResolveLegs(anchor, legs, this.board);
     if (!r.legal) return null;
     this.history.push(this.board);
     this.board = r.board;

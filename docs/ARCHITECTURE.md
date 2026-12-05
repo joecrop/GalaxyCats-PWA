@@ -65,3 +65,7 @@ then publishes `dist/` to Pages with `BASE=/<repo-name>/`.
 
 iOS notes: no vibration (the call is a silent no-op), audio starts on the first touch, and Safari can clear site data
 for a web app that has not been opened for a long time, so Settings has Export/Import progress.
+
+## Free drag
+
+`BoardView` lets the piece follow the finger in any direction. On a scratch board it walks toward the finger one cell at a time, taking a step only if `applySlide` allows it (it tries the dominant axis first, then the other, so it rounds corners). If the finger comes back past the last step, that step is undone. On release the route is merged into legs (`{dir, mag}`) and committed with `Game.applyLegs` / `applyAndResolveLegs`. Legs run without the removal pass, then pickups, removal and counters run once, so the whole drag is one counted move and one undo step, as on iOS.
