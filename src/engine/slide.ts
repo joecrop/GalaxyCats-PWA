@@ -10,7 +10,7 @@ const noop = (board: Board): SlideResult => ({
 interface Pos { col: number; row: number }
 
 /** All cells of the slide unit containing `anchor`: same piece id, plus same slide group (binary galaxies). */
-function pieceCells(anchor: Cell, b: Board): Pos[] {
+export function pieceCells(anchor: Cell, b: Board): Pos[] {
   const id = anchor.pieceId;
   const group = anchor.slideGroup;
   if (id === undefined && group === undefined) return [anchor];

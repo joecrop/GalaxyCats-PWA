@@ -1,0 +1,419 @@
+// Canvas board: layout, drawing, drag-to-slide input, and move animations. Owns no game rules; it asks the engine.
+import { idx, isSlidable } from '../engine/board';
+import type { Game } from '../engine/game';
+import { applySlide, pieceCells } from '../engine/slide';
+import { DELTA, type Absorbed, type Board, type Cat, type Cell, type Dir, type ResolveResult } from '../engine/types';
+import * as D from './draw';
+import { colorCss } from './palette';
+
+const AXIS_THRESHOLD_PX = 8; // docs/features/02-slide-input.md
+const DOMINANCE = 1.2;
+const RUBBER = 0.35;
+const SLIDE_MS = 130;
+const ABSORB_MS = 340;
+
+export interface BoardEvents {
+  /** A legal move was committed (already applied to the game). */
+  onMove(result: ResolveResult): void;
+  /** The player tried a slide the rules refuse (blocked, axis-locked, locked dock). */
+  onIllegal(): void;
+  onDragStart?(): void;
+}
+
+interface Ghost { cat: Cat | { color: number; starred: boolean; clearsBarriers: boolean; barrierColor?: number; id: number; col: number; row: number; hidden: boolean; spawn: number }; col: number; row: number; t0: number }
+interface Spark { x: number; y: number; vx: number; vy: number; t0: number; color: number }
+interface Drag { anchor: Cell; unit: Cell[]; startX: number; startY: number; dir: Dir | null; off: number; steps: Partial<Record<Dir, number>> }
+
+export class BoardView {
+  private ctx: CanvasRenderingContext2D;
+  private game!: Game;
+  private dpr = 1;
+  private cssW = 0;
+  private cssH = 0;
+  private cs = 40; // cell size in css px
+  private ox = 0;
+  private oy = 0;
+  private cmin = 0;
+  private rmin = 0;
+  private drag: Drag | null = null;
+  private shake: { col: number; row: number; t0: number } | null = null;
+  private slideAnim: { cells: Map<number, [number, number]>; t0: number; dur: number } | null = null;
+  private ghosts: Ghost[] = [];
+  private ghostPieces: { cells: Cell[]; bx: number; by: number; dx: number; dy: number; t0: number }[] = [];
+  private sparks: Spark[] = [];
+  private raf = 0;
+  private ro: ResizeObserver;
+  private disposed = false;
+
+  constructor(private canvas: HTMLCanvasElement, private ev: BoardEvents) {
+    this.ctx = canvas.getContext('2d')!;
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(canvas.parentElement ?? canvas);
+    canvas.addEventListener('pointerdown', this.down);
+    canvas.addEventListener('pointermove', this.move);
+    canvas.addEventListener('pointerup', this.up);
+    canvas.addEventListener('pointercancel', this.cancel);
+    canvas.style.touchAction = 'none';
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
+    this.canvas.removeEventListener('pointerdown', this.down);
+    this.canvas.removeEventListener('pointermove', this.move);
+    this.canvas.removeEventListener('pointerup', this.up);
+    this.canvas.removeEventListener('pointercancel', this.cancel);
+  }
+
+  setGame(game: Game) {
+    this.game = game;
+    this.drag = null;
+    this.slideAnim = null;
+    this.ghosts = [];
+    this.ghostPieces = [];
+    this.sparks = [];
+    this.resize();
+  }
+
+  /** Redraw after the game changed outside a drag (undo, restart). */
+  refresh() {
+    this.slideAnim = null;
+    this.ghosts = [];
+    this.ghostPieces = [];
+    this.layout();
+    this.kick();
+  }
+
+  // ---- layout ----
+  private resize() {
+    const host = this.canvas.parentElement ?? this.canvas;
+    const r = host.getBoundingClientRect();
+    this.cssW = Math.max(50, r.width);
+    this.cssH = Math.max(50, r.height);
+    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(this.cssW * this.dpr);
+    this.canvas.height = Math.round(this.cssH * this.dpr);
+    this.canvas.style.width = `${this.cssW}px`;
+    this.canvas.style.height = `${this.cssH}px`;
+    this.layout();
+    this.kick();
+  }
+
+  private layout() {
+    if (!this.game) return;
+    const b = this.game.board;
+    let cmin = 0, cmax = b.cols - 1, rmin = 0, rmax = b.rows - 1;
+    for (const e of b.edge) {
+      cmin = Math.min(cmin, e.col); cmax = Math.max(cmax, e.col);
+      rmin = Math.min(rmin, e.row); rmax = Math.max(rmax, e.row);
+    }
+    const nc = cmax - cmin + 1, nr = rmax - rmin + 1;
+    const margin = 8;
+    this.cs = Math.floor(Math.min((this.cssW - margin * 2) / nc, (this.cssH - margin * 2) / nr, 84));
+    this.ox = Math.round((this.cssW - this.cs * nc) / 2);
+    this.oy = Math.round((this.cssH - this.cs * nr) / 2);
+    this.cmin = cmin;
+    this.rmin = rmin;
+  }
+
+  private px(col: number) { return this.ox + (col - this.cmin) * this.cs; }
+  private py(row: number) { return this.oy + (row - this.rmin) * this.cs; }
+
+  // ---- input ----
+  private cellFromEvent(e: PointerEvent): { col: number; row: number } {
+    const r = this.canvas.getBoundingClientRect();
+    return {
+      col: Math.floor((e.clientX - r.left - this.ox) / this.cs) + this.cmin,
+      row: Math.floor((e.clientY - r.top - this.oy) / this.cs) + this.rmin,
+    };
+  }
+
+  private down = (e: PointerEvent) => {
+    if (!this.game || this.game.finished) return;
+    const { col, row } = this.cellFromEvent(e);
+    const b = this.game.board;
+    if (col < 0 || col >= b.cols || row < 0 || row >= b.rows) return;
+    const cell = b.cells[idx(b, col, row)]!;
+    if (cell.kind !== 'dock' && cell.kind !== 'comet_obstacle') return;
+    if (!isSlidable(cell)) { this.shake = { col, row, t0: performance.now() }; this.ev.onIllegal(); this.kick(); return; }
+    this.canvas.setPointerCapture(e.pointerId);
+    this.drag = { anchor: cell, unit: pieceCells(cell, b) as Cell[], startX: e.clientX, startY: e.clientY, dir: null, off: 0, steps: {} };
+    this.ev.onDragStart?.();
+    this.kick();
+  };
+
+  private stepsFor(d: Drag, dir: Dir): number {
+    let n = d.steps[dir];
+    if (n === undefined) {
+      n = applySlide({ col: d.anchor.col, row: d.anchor.row, dir, mag: Math.max(this.game.board.cols, this.game.board.rows) }, this.game.board).steps;
+      d.steps[dir] = n;
+    }
+    return n;
+  }
+
+  private move = (e: PointerEvent) => {
+    const d = this.drag;
+    if (!d) return;
+    const dx = e.clientX - d.startX, dy = e.clientY - d.startY;
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Math.max(ax, ay) < AXIS_THRESHOLD_PX) { d.dir = null; d.off = 0; this.kick(); return; }
+    let dir = d.dir;
+    if (ax > ay * DOMINANCE) dir = dx > 0 ? 'R' : 'L';
+    else if (ay > ax * DOMINANCE) dir = dy > 0 ? 'D' : 'U';
+    if (!dir) return;
+    d.dir = dir;
+    const raw = (dir === 'L' || dir === 'R' ? ax : ay) / this.cs;
+    const max = this.stepsFor(d, dir);
+    d.off = raw <= max ? raw : max + Math.min(0.45, (raw - max) * RUBBER);
+    this.kick();
+  };
+
+  private up = (e: PointerEvent) => {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    this.canvas.releasePointerCapture?.(e.pointerId);
+    if (!d.dir) { this.kick(); return; }
+    const dir = d.dir;
+    const max = this.stepsFor(d, dir);
+    const raw = d.off;
+    const wanted = raw < 0.5 ? 0 : Math.round(raw);
+    const mag = Math.min(wanted, max);
+    if (mag < 1) {
+      if (wanted >= 1 && max === 0) { this.shake = { col: d.anchor.col, row: d.anchor.row, t0: performance.now() }; this.ev.onIllegal(); }
+      this.kick();
+      return;
+    }
+    const boardBefore = this.game.board;
+    const result = this.game.apply({ col: d.anchor.col, row: d.anchor.row, dir, mag });
+    if (!result) { this.ev.onIllegal(); this.kick(); return; }
+    this.startMoveAnimation(boardBefore, d, dir, raw, mag, result);
+    this.ev.onMove(result);
+    this.kick();
+  };
+
+  private cancel = () => { this.drag = null; this.kick(); };
+
+  // ---- animation ----
+  private startMoveAnimation(before: Board, d: Drag, dir: Dir, rawOff: number, mag: number, r: ResolveResult) {
+    const now = performance.now();
+    const after = this.game.board;
+    const [dc, dr] = DELTA[dir];
+    const cells = new Map<number, [number, number]>();
+    const key = (c: number, rr: number) => rr * 100 + c;
+
+    // Where the player released it vs where it finally sits (conveyor rides carry it further).
+    const ridden = r.conveyorShifts.length > 0;
+    const vanishedIds = new Set<string>();
+    for (const u of d.unit) {
+      const shift = r.conveyorShifts.find(s => s.fromCol === u.col + dc * mag && s.fromRow === u.row + dr * mag);
+      const fc = u.col + dc * mag + (shift ? shift.toCol - shift.fromCol : 0);
+      const fr = u.row + dr * mag + (shift ? shift.toRow - shift.fromRow : 0);
+      const there = after.cells[idx(after, fc, fr)];
+      if (!there || there.pieceId !== u.pieceId || there.kind !== u.kind) { if (u.pieceId) vanishedIds.add(u.pieceId); continue; }
+      cells.set(key(fc, fr), [u.col + dc * rawOff - fc, u.row + dr * rawOff - fr]);
+    }
+    for (const s of r.asteroidShifts) cells.set(key(s.toCol, s.toRow), [s.fromCol - s.toCol, s.fromRow - s.toRow]);
+    this.slideAnim = { cells, t0: now, dur: SLIDE_MS + (ridden ? 160 : 0) };
+
+    // A galaxy that filled up disappears: keep drawing it, sliding into place, fading out.
+    const vanished = before.cells.filter(c => c.kind === 'dock' && c.pieceId !== undefined && vanishedIds.has(c.pieceId));
+    if (vanished.length) this.ghostPieces.push({ cells: vanished, bx: dc * rawOff, by: dr * rawOff, dx: dc * (mag - rawOff), dy: dr * (mag - rawOff), t0: now });
+
+    for (const a of r.absorbed) this.addAbsorb(a, before, now);
+  }
+
+  private addAbsorb(a: Absorbed, before: Board, now: number) {
+    const cat = before.cats.find(c => c.id === a.catId);
+    if (!cat) return;
+    this.ghosts.push({ cat, col: a.col, row: a.row, t0: now });
+    for (let i = 0; i < 7; i++) {
+      const ang = (i / 7) * Math.PI * 2 + Math.random() * 0.6;
+      this.sparks.push({ x: a.col + 0.5, y: a.row + 0.5, vx: Math.cos(ang) * (1.2 + Math.random()), vy: Math.sin(ang) * (1.2 + Math.random()), t0: now, color: a.color });
+    }
+  }
+
+  // ---- drawing ----
+  private kick() {
+    if (this.raf || this.disposed) return;
+    this.raf = requestAnimationFrame(t => { this.raf = 0; this.frame(t); });
+  }
+
+  private animating(now: number) {
+    return !!this.drag || !!this.shake || (this.slideAnim && now - this.slideAnim.t0 < this.slideAnim.dur) ||
+      this.ghosts.length > 0 || this.ghostPieces.length > 0 || this.sparks.length > 0 || this.hasBarriers;
+  }
+  private hasBarriers = false;
+
+  private frame(now: number) {
+    if (this.disposed || !this.game) return;
+    this.draw(now);
+    if (this.slideAnim && now - this.slideAnim.t0 >= this.slideAnim.dur) this.slideAnim = null;
+    this.ghosts = this.ghosts.filter(g => now - g.t0 < ABSORB_MS);
+    this.ghostPieces = this.ghostPieces.filter(g => now - g.t0 < ABSORB_MS);
+    this.sparks = this.sparks.filter(s => now - s.t0 < 520);
+    if (this.shake && now - this.shake.t0 > 320) this.shake = null;
+    if (this.animating(now)) this.kick();
+  }
+
+  private ease(p: number) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3); }
+
+  private draw(now: number) {
+    const ctx = this.ctx;
+    const b = this.game.board;
+    const s = this.cs;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.cssW, this.cssH);
+
+    // grid panel
+    const gx = this.px(0), gy = this.py(0);
+    ctx.fillStyle = 'rgba(14,14,36,0.78)';
+    D.roundRect(ctx, gx - 6, gy - 6, b.cols * s + 12, b.rows * s + 12, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,120,190,0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
+      if ((r + c) % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fillRect(gx + c * s, gy + r * s, s, s); }
+    }
+
+    // offsets for cells in motion
+    const dragOff = new Map<number, [number, number]>();
+    const dr0 = this.drag;
+    if (dr0?.dir) {
+      const [dc, dr] = DELTA[dr0.dir];
+      for (const u of dr0.unit) dragOff.set(u.row * 100 + u.col, [dc * dr0.off, dr * dr0.off]);
+    }
+    const anim = this.slideAnim;
+    const animP = anim ? 1 - this.ease((now - anim.t0) / anim.dur) : 0;
+    const offsetOf = (cell: Cell): [number, number] => {
+      const k = cell.row * 100 + cell.col;
+      const d = dragOff.get(k);
+      if (d) return d;
+      const a = anim?.cells.get(k);
+      if (a) return [a[0] * animP, a[1] * animP];
+      if (this.shake && this.shake.col === cell.col && this.shake.row === cell.row) {
+        const p = (now - this.shake.t0) / 320;
+        return [Math.sin(p * Math.PI * 6) * 0.07 * (1 - p), 0];
+      }
+      return [0, 0];
+    };
+
+    // floors (conveyors and switches live in side tables so they show under galaxies too)
+    for (const [i, st] of b.conveyors) D.conveyor(ctx, this.px(i % b.cols), this.py(Math.floor(i / b.cols)), s, st.dir);
+    for (const i of b.switches.keys()) D.switchCell(ctx, this.px(i % b.cols), this.py(Math.floor(i / b.cols)), s);
+
+    // queues -> cats per elevator
+    const catById = new Map(b.cats.map(c => [c.id, c]));
+    this.hasBarriers = false;
+
+    const moving: Cell[] = [];
+    const drawStatic = (c: Cell) => {
+      const x = this.px(c.col), y = this.py(c.row);
+      switch (c.kind) {
+        case 'wall': D.wall(ctx, x, y, s); break;
+        case 'cosmic_dust': D.dust(ctx, x, y, s, c.col * 31 + c.row * 17); break;
+        case 'forcefield': this.hasBarriers = true; D.barrier(ctx, c, x, y, s, now); break;
+        case 'drift_asteroid': { const [ox, oy] = offsetOf(c); D.asteroid(ctx, x + ox * s, y + oy * s, s, false); break; }
+        case 'anchor_asteroid': D.asteroid(ctx, x, y, s, true); break;
+        case 'drift_well': D.well(ctx, x, y, s); break;
+        case 'queue_entrance': D.elevator(ctx, c, x, y, s, (b.queues[c.queueId ?? ''] ?? []).map(id => catById.get(id)!).filter(Boolean)); break;
+        default: break;
+      }
+    };
+    for (const c of b.cells) {
+      if (c.kind === 'dock' || c.kind === 'comet_obstacle') moving.push(c);
+      else if (c.kind !== 'empty' && c.kind !== 'conveyor' && c.kind !== 'conveyor_switch') drawStatic(c);
+    }
+    for (const e of b.edge) drawStatic(e);
+
+    // free cats (queue cats are drawn by their elevator)
+    const queued = new Set<number>();
+    for (const q of Object.values(b.queues)) for (const id of q) queued.add(id);
+    for (const k of b.cats) {
+      if (queued.has(k.id) || k.col < 0 || k.col >= b.cols || k.row < 0 || k.row >= b.rows) continue;
+      const hidden = k.hidden && !this.neighbourGalaxyMatches(b, k);
+      D.cat(ctx, k, this.px(k.col) + s / 2, this.py(k.row) + s * 0.52, s * 0.66, 1, hidden);
+    }
+
+    // group links
+    this.drawGroupLinks(ctx, b, offsetOf);
+
+    // galaxies and comets on top, dragged ones last
+    const byPiece = new Map<string, Cell[]>();
+    for (const c of moving) if (c.pieceId !== undefined) (byPiece.get(c.pieceId) ?? byPiece.set(c.pieceId, []).get(c.pieceId)!).push(c);
+    const ordered = [...moving].sort((a, b2) => Number(!!dragOff.get(a.row * 100 + a.col)) - Number(!!dragOff.get(b2.row * 100 + b2.col)));
+    for (const c of ordered) this.drawGalaxyCell(ctx, c, byPiece.get(c.pieceId ?? '') ?? [c], offsetOf(c), b);
+
+    for (const gp of this.ghostPieces) {
+      const p = (now - gp.t0) / ABSORB_MS;
+      ctx.save();
+      ctx.globalAlpha = 1 - this.ease(p);
+      for (const c of gp.cells) {
+        const e = this.ease(Math.min(1, (now - gp.t0) / SLIDE_MS));
+        this.drawGalaxyCell(ctx, c, gp.cells, [gp.bx + gp.dx * e, gp.by + gp.dy * e], b, true);
+      }
+      ctx.restore();
+    }
+
+    // absorbing cats shrink and fade
+    for (const g of this.ghosts) {
+      const p = this.ease((now - g.t0) / ABSORB_MS);
+      D.cat(ctx, g.cat as Cat, this.px(g.col) + s / 2, this.py(g.row) + s * 0.52 - p * s * 0.1, s * 0.66 * (1 - p * 0.7), 1 - p);
+    }
+    for (const sp of this.sparks) {
+      const p = (now - sp.t0) / 520;
+      ctx.globalAlpha = Math.max(0, 1 - p);
+      ctx.fillStyle = colorCss(sp.color);
+      ctx.beginPath();
+      ctx.arc(this.px(0) + (sp.x + sp.vx * p * 0.8) * s, this.py(0) + (sp.y + sp.vy * p * 0.8) * s, s * 0.06 * (1 - p * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  private neighbourGalaxyMatches(b: Board, k: Cat) {
+    for (const d of Object.values(DELTA)) {
+      const c = b.cells[idx(b, k.col + d[0], k.row + d[1])];
+      if (c && c.kind === 'dock' && c.color === k.color && k.col + d[0] >= 0 && k.col + d[0] < b.cols && k.row + d[1] >= 0 && k.row + d[1] < b.rows) return true;
+    }
+    return false;
+  }
+
+  private drawGalaxyCell(ctx: CanvasRenderingContext2D, c: Cell, piece: Cell[], off: [number, number], b: Board, ghost = false) {
+    const s = this.cs;
+    const x = this.px(c.col) + off[0] * s, y = this.py(c.row) + off[1] * s;
+    if (c.kind === 'comet_obstacle') { D.comet(ctx, x, y, s); return; }
+    const same = (dc: number, dr: number) => piece.some(p => p.col === c.col + dc && p.row === c.row + dr && p.pieceId === c.pieceId);
+    D.galaxyCell(ctx, c, x, y, s, same(1, 0), same(0, 1));
+    // The count badge sits on the first cell of the piece.
+    const first = piece.reduce((a, p) => (p.row < a.row || (p.row === a.row && p.col < a.col) ? p : a), piece[0]!);
+    D.galaxyDecor(ctx, c, x, y, s, c.pieceId !== undefined ? b.caps[c.pieceId] : undefined, !ghost ? first === c : first === c);
+  }
+
+  private drawGroupLinks(ctx: CanvasRenderingContext2D, b: Board, offsetOf: (c: Cell) => [number, number]) {
+    const groups = new Map<string, Cell[]>();
+    for (const c of b.cells) if (c.slideGroup !== undefined && (c.kind === 'dock' || c.kind === 'comet_obstacle')) {
+      (groups.get(c.slideGroup) ?? groups.set(c.slideGroup, []).get(c.slideGroup)!).push(c);
+    }
+    const s = this.cs;
+    ctx.save();
+    ctx.setLineDash([s * 0.1, s * 0.1]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = Math.max(2, s * 0.05);
+    for (const cells of groups.values()) {
+      const firsts = new Map<string, Cell>();
+      for (const c of cells) if (!firsts.has(c.pieceId ?? '')) firsts.set(c.pieceId ?? '', c);
+      const list = [...firsts.values()];
+      for (let i = 1; i < list.length; i++) {
+        const a = list[i - 1]!, c = list[i]!, oa = offsetOf(a), oc = offsetOf(c);
+        ctx.beginPath();
+        ctx.moveTo(this.px(a.col) + s / 2 + oa[0] * s, this.py(a.row) + s / 2 + oa[1] * s);
+        ctx.lineTo(this.px(c.col) + s / 2 + oc[0] * s, this.py(c.row) + s / 2 + oc[1] * s);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+}

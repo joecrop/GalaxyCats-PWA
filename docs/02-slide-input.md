@@ -1,3 +1,5 @@
+> Carried over from the iOS design docs. Where this disagrees with `src/engine/` or [ARCHITECTURE.md](ARCHITECTURE.md), the code wins. Swift file names refer to the original iOS repo.
+
 # F-02 · Slide Input
 
 ## Design Goal
@@ -101,7 +103,7 @@ Haptic intensities follow [iOS UIImpactFeedbackGenerator] defaults; on macOS/vis
 
 ## Solver integration
 
-The level solver ([F-05](05-level-progression.md)) operates over **legal slides**, not pixels. It enumerates: for each slidable piece, every cell-distance it could reach in a single gesture. This is also used by the **Hint system** ([F-07](07-hints-and-undo.md)).
+The level solver ([F-05](stars-and-progression.md)) operates over **legal slides**, not pixels. It enumerates: for each slidable piece, every cell-distance it could reach in a single gesture. The shipped web version has no hint system.
 
 ---
 

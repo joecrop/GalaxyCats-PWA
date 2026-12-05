@@ -1,3 +1,5 @@
+> Carried over from the iOS design docs. Where this disagrees with `src/engine/` or [ARCHITECTURE.md](ARCHITECTURE.md), the code wins. Swift file names refer to the original iOS repo.
+
 # F-01 · Board & Pieces
 
 ## Design Goal
@@ -52,7 +54,7 @@ The following piece kinds were defined for the original gravity model. They rema
 the `PieceKind` enum and JSON schema for ABI stability, but the current resolver treats
 them as **walls** (any galaxy that tries to enter one is blocked). They will be
 redefined for galaxy-relative interactions and slotted into the linear curriculum at
-later level bands (see [Level Progression](05-level-progression.md) for the indicative
+later level bands (see [Level Progression](stars-and-progression.md) for the indicative
 introduction schedule):
 
 | ID | Tentative redefinition (not implemented) |

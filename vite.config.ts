@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -7,6 +7,7 @@ const base = process.env.BASE ?? '/';
 
 export default defineConfig({
   base,
+  test: { exclude: ['e2e/**', 'node_modules/**'] },
   plugins: [
     preact(),
     VitePWA({
@@ -26,7 +27,10 @@ export default defineConfig({
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: { runtimeCaching: [{ urlPattern: /\/levels\/.*\.json$/, handler: 'CacheFirst', options: { cacheName: 'levels' } }] }
+      workbox: {
+        // Shell + level index are precached; level packs are cached the first time they are fetched (or via Settings > Save all levels).
+        globPatterns: ['**/*.{js,css,html,png,webmanifest}', 'levels/index.json'],
+        runtimeCaching: [{ urlPattern: /\/levels\/.*\.json$/, handler: 'CacheFirst', options: { cacheName: 'levels' } }] }
     })
   ]
 });

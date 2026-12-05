@@ -1,0 +1,67 @@
+# Architecture
+
+A static site: TypeScript, Vite, Preact for menus, one `<canvas>` for the board. No backend, no accounts, no analytics,
+no ads, no purchases. It is hosted on GitHub Pages and installs as a PWA.
+
+```
+src/
+  engine/    pure rules, no DOM. types, board (build + helpers), slide (apply/enumerate/pickups), resolver
+             (per-move counters + outcome), solver (BFS), game (one attempt: undo, moves, stars)
+  levels/    pack-format (encoding shared with the converter), loader (fetch packs), verify, mechanics (intro cards)
+  render/    palette, draw (every piece, procedural), board-view (layout, drag input, animations)
+  systems/   save (localStorage + export/import), audio (Web Audio synth), haptics (vibrate)
+  ui/        App (routing, save state, update toast), Home (level select, settings), LevelScreen (HUD + overlays)
+tools/       convert-levels.ts (old repo -> packs), verify-levels.ts, make-icons.py
+tests/       vitest: engine mechanics, Swift parity, level data, save, mechanics
+e2e/         one Playwright smoke test (system Chrome): play, persist, offline
+```
+
+## The engine
+
+`applySlide(move, board)` is a port of the Swift `SlideApplier`. It never mutates its input, and boards share immutable
+cell objects, so undo is just a stack of boards. `applyAndResolve` adds the per-move bookkeeping (barrier cuts,
+lock/veil/fuse countdowns) and the outcome (`ongoing`, `won`, or `detonated`, the only loss).
+
+Only the piece kinds that occur in the shipped levels are ported. Swift-only kinds that no level uses (rotators,
+auditors, magnetic locks, multidocks, wormholes, channels, prisms, black holes, arrows) are not in the web engine.
+
+### Two resolvers
+
+The Swift app had two slightly different move paths, and so does this port:
+
+- `applyAndResolve` is the **gameplay** path. Order: slide, elevator pickups, remove filled galaxies, then count
+  cats collected from the whole move. A galaxy filled by an elevator disappears immediately. The game and the solver
+  both use it.
+- `applyAndResolveLegacy` is the Swift **solver** path, where removal ran before pickups so a galaxy filled by an
+  elevator lingered until the next slide. Kept only so the Swift solver's recorded solutions can be replayed exactly.
+
+## How it is verified
+
+- **Swift parity** (`tests/parity.test.ts`): 173 levels ship with solutions produced by the Swift BFS solver. Each is
+  replayed move for move under the legacy rules and must win. They are replayed again under gameplay rules, re-aiming
+  moves whose galaxy has vanished, and must still win. These levels cover elevators, barriers, locks, veils, fuses,
+  starred groups, slide groups, axis locks, comets and dust.
+- **Mechanic tests** (`tests/engine.test.ts`): every mechanic, including conveyors (ported from the Swift suite),
+  asteroids and wells, which the recorded solutions do not cover. A purity test checks no move mutates its input.
+- **Level data** (`tests/levels.test.ts`, `tests/corpus.test.ts`): structure, board cap, rotated level, and a necessary
+  solvability condition (enough galaxy capacity per color group) for all 2,701 levels.
+- **Hand-made levels** (`tests/handmade.test.ts`): wherever BFS finishes in a small budget it must match the generator's
+  move bound.
+- **Not proven:** 2,284 of the converted Drop the Cat levels were imported without a full solver proof. Skip Level exists
+  for that reason.
+
+## Level data
+
+54 MB of verbose JSON became about 6 MB of packs (about 0.7 MB gzipped) fetched 100 levels at a time. See
+[level-format.md](level-format.md). One source level (`4-32`, 11 x 11) cannot fit the 8 x 13 board cap even rotated and
+was left out; `4-15` (9 x 7) was rotated to 7 x 9.
+
+## PWA and hosting
+
+`vite-plugin-pwa` generates the manifest and a Workbox service worker. The app shell and `levels/index.json` are
+precached. Level packs are cached the first time they are fetched, or all at once with Settings > Save all levels
+for offline. A new deployment shows an "update available" toast. `.github/workflows/deploy.yml` runs the tests and the build,
+then publishes `dist/` to Pages with `BASE=/<repo-name>/`.
+
+iOS notes: no vibration (the call is a silent no-op), audio starts on the first touch, and Safari can clear site data
+for a web app that has not been opened for a long time, so Settings has Export/Import progress.

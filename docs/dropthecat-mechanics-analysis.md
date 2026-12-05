@@ -1,3 +1,10 @@
+> **Status in this web version.** This is the reverse-engineering analysis of the source game and is kept as the
+> reference for *why* each mechanic exists. The shipped behavior is whatever `src/engine/` does (see
+> [ARCHITECTURE.md](ARCHITECTURE.md)). Differences from the text below: there is **no timer of any kind**, so
+> ExtraTime/`TimeLimit` and `bonus_time_seconds`/`par_time` are dropped (levels that use ExtraTime were not carried
+> over). Stars are moves-only ([stars-and-progression.md](stars-and-progression.md)). Mentions of Swift file names refer
+> to the original iOS repo.
+
 # DropTheCat — Mechanic Inventory & Mapping to Galaxy Cats
 
 Source: `com.cat.hole.puzzle.aos` v1.11.52 (Unity/IL2CPP). All 4000 levels were extracted from
@@ -63,7 +70,7 @@ supported, and the BFS solver proves the result winnable. Status of each mechani
 - **blockWall → `wall`** · **Block Tower/Lift → `queueEntrance`** (cat-stack census queue; all-doors)
 - **AxisLock → `slideAxis`** (now enforced in `SlideApplier.apply` + `enumerateLegalMoves`; previously a dead field). Two DTC encodings: box gimmick **0** carries an explicit `Orientation` (0→`.row`/horizontal, 1→`.col`/vertical, v19); box gimmick **1** derives the axis from the box's bar shape.
 - **Lock & CatGate → `lockMovesRemaining`** (per-cell counter: hole can't slide until it ticks to 0; lives on the `Cell` so the solver sees it)
-- **ExtraTime → cat `bonus_time_seconds`** (time credit; reward-timer kept)
+- **ExtraTime → dropped** (the web version has no timer; levels using it were not carried over)
 - **Layer → dock `capacity`** (Layered Galaxy: multi-fill, already carried by `box.Count`)
 - **Groups → `slideGroup`** (v12, Binary Galaxies: linked holes slide as one unit; enforced in `SlideApplier`)
 - **Scratchers → `forcefield` barrier + `clear_after`** (v13, Debris Field: nil-color barrier cells, chipped one charge per **Sweeper** cat — ScratcherHand=3, `clears_barriers` — collected; clears to floor at 0)
@@ -100,7 +107,7 @@ Hidden, Rocat, Mice. The numeric ids below are pinned where we have a behavioral
 | 3 ✅ | **ScratcherHand** | 99% co-occur with `Scratchers` array | NEW (see Scratchers) |
 | 4 ✅ | **Scissors** | 100% co-occur with `Ropes` array | NEW (see Ropes) |
 | 8 ✅ | **Rocat** | 98% co-occur with `Rocats` array | → `arrow`/`prism` (directional launch cat) |
-| 2 🟡 | **ExtraTime** | gimmick `Count` = 15–50 (seconds) | ✅ ADOPTED → cat's `bonus_time_seconds`; on absorption grants time credit that lowers effective elapsed time (helps reach the time-based star). No countdown. |
+| 2 🟡 | **ExtraTime** | gimmick `Count` = 15–50 (seconds) | ❌ DROPPED: there is no timer in the web version. |
 | 5 🟡 | **Frozen** | `Count` 3–10 (taps to thaw) | → `forcefield` that clears after N hits |
 | 1 ✅ | **Disguised color** (asterisk; most common, @110) | 1:1 paired with **box gimmick 3** (starred galaxy); confirmed in-game = a cat in a familiar color marked with a star, forming a distinct matching group | ✅ → cat `starred` flag (was wrongly guessed "Hidden") |
 | 0 ⚪ | Key / Angry | earliest special (@70) | → locked cat needs key piece |
@@ -158,7 +165,7 @@ the rest fit with rotation.
 (See [Implementation status](#implementation-status) for what's actually wired up — this section
 is the original porting analysis.)
 - **Implemented faithfully:** blockWall→`wall`, Block(Tower/Lift)→`queueEntrance`,
-  AxisLock→`slideAxis`, Lock & CatGate→`lockMovesRemaining`, ExtraTime→`bonus_time_seconds`,
+  AxisLock→`slideAxis`, Lock & CatGate→`lockMovesRemaining`,
   Groups→`slideGroup`, Layer→`capacity`, Scratchers/Ropes/Barricades→`forcefield`+`clear_after`,
   **Disguised color→`starred`**, **Veiled galaxy→`reveal_after`**, **Supernova Core→`fuse_moves_remaining`** (first loss state).
 - **Shipped as solver-verified approximations:** Carrier & Ice → plain dock, ColorPath → open floor,
@@ -166,7 +173,4 @@ is the original porting analysis.)
   remain future GC feature work atop the still-stubbed `channel`/`arrow`/`blackhole` pieces.)
 - **Genuinely new mechanics still to add for full coverage:** faithful **Ice/Sand dissolving overlays**,
   **Dynamite**, **Mice**, **Butterfly**, and the remaining undocumented box id (10).
-- **Timer & ExtraTime — adopted:** Galaxy Cats keeps a **reward-based timer** (elapsed clock, never
-  fail) feeding its 5-star moves+time scoring; per-level **`TimeLimit` maps to `par_time`** on import.
-  The **ExtraTime** mechanic is **adopted** → a cat's **`bonus_time_seconds`**, granting time credit on
-  absorption that lowers effective elapsed time. See [Star Rating System](features/04-star-rating-system.md).
+- **Timer & ExtraTime — dropped:** no timer, no time credit. Stars are moves-only.

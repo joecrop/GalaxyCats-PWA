@@ -1,3 +1,5 @@
+> Carried over from the iOS design docs. Where this disagrees with `src/engine/` or [ARCHITECTURE.md](ARCHITECTURE.md), the code wins. Swift file names refer to the original iOS repo.
+
 # F-03 · Resolution (Polyomino Slide + Absorption + Piece Removal)
 
 > **2026-05 redesign (v0.4).** Cats are stationary collectibles. Galaxies are
