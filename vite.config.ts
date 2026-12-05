@@ -29,7 +29,7 @@ export default defineConfig({
       },
       workbox: {
         // Shell + level index are precached; level packs are cached the first time they are fetched (or via Settings > Save all levels).
-        globPatterns: ['**/*.{js,css,html,png,webmanifest}', 'levels/index.json'],
+        globPatterns: ['**/*.{js,css,html,png,webp,webmanifest}', 'levels/index.json'],
         runtimeCaching: [{ urlPattern: /\/levels\/.*\.json$/, handler: 'CacheFirst', options: { cacheName: 'levels' } }] }
     })
   ]

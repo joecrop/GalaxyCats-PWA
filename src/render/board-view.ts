@@ -1,4 +1,5 @@
 // Canvas board: layout, drawing, drag-to-slide input, and move animations. Owns no game rules; it asks the engine.
+import { catSpritesReady, loadCatSprites, onCatSpritesReady } from './cat-sprites';
 import { idx, isSlidable } from '../engine/board';
 import type { Game } from '../engine/game';
 import { applySlide, pieceCells } from '../engine/slide';
@@ -51,9 +52,13 @@ export class BoardView {
   private raf = 0;
   private ro: ResizeObserver;
   private disposed = false;
+  private lastDraw = 0;
+  private offSprites: () => void;
 
   constructor(private canvas: HTMLCanvasElement, private ev: BoardEvents) {
     this.ctx = canvas.getContext('2d')!;
+    loadCatSprites();
+    this.offSprites = onCatSpritesReady(() => this.kick());
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas.parentElement ?? canvas);
     canvas.addEventListener('pointerdown', this.down);
@@ -65,6 +70,7 @@ export class BoardView {
 
   dispose() {
     this.disposed = true;
+    this.offSprites();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.canvas.removeEventListener('pointerdown', this.down);
@@ -294,6 +300,9 @@ export class BoardView {
     this.raf = requestAnimationFrame(t => { this.raf = 0; this.frame(t); });
   }
 
+  /** Cats idle-animate forever, but that only needs ~12 fps. */
+  private idleCats() { return catSpritesReady() && !!this.game && this.game.board.cats.length > 0; }
+
   private animating(now: number) {
     return !!this.drag || !!this.shake || (this.slideAnim && now - this.slideAnim.t0 < this.slideAnim.dur) ||
       this.ghosts.length > 0 || this.ghostPieces.length > 0 || this.sparks.length > 0 || this.hasBarriers;
@@ -302,13 +311,15 @@ export class BoardView {
 
   private frame(now: number) {
     if (this.disposed || !this.game) return;
+    if (!this.animating(now) && this.idleCats() && now - this.lastDraw < 80) { this.kick(); return; }
+    this.lastDraw = now;
     this.draw(now);
     if (this.slideAnim && now - this.slideAnim.t0 >= this.slideAnim.dur) this.slideAnim = null;
     this.ghosts = this.ghosts.filter(g => now - g.t0 < ABSORB_MS);
     this.ghostPieces = this.ghostPieces.filter(g => now - g.t0 < ABSORB_MS);
     this.sparks = this.sparks.filter(s => now - s.t0 < 520);
     if (this.shake && now - this.shake.t0 > 320) this.shake = null;
-    if (this.animating(now)) this.kick();
+    if (this.animating(now) || this.idleCats()) this.kick();
   }
 
   private ease(p: number) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3); }

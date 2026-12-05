@@ -1,6 +1,7 @@
 // Procedural drawing for every piece. All functions draw into a cell-sized square at (x, y) with side `s`.
 import type { Cat, Cell, Dir } from '../engine/types';
 import { colorCss, shade } from './palette';
+import { drawCatSprite } from './cat-sprites';
 
 const TAU = Math.PI * 2;
 
@@ -310,6 +311,11 @@ export function cat(ctx: CanvasRenderingContext2D, k: Cat, cx: number, cy: numbe
   ctx.save();
   ctx.globalAlpha = alpha;
   const r = size / 2;
+  if (!hiddenColor && drawCatSprite(ctx, k.color, k.id, performance.now(), cx, cy + size * 0.62, size * 1.3)) {
+    cat_badges(ctx, k, cx, cy, r);
+    ctx.restore();
+    return;
+  }
   const fill = hiddenColor ? '#8b8b96' : colorCss(k.color);
   const dark = hiddenColor ? '#4d4d58' : shade(k.color, -0.4);
   ctx.fillStyle = fill;
@@ -352,6 +358,12 @@ export function cat(ctx: CanvasRenderingContext2D, k: Cat, cx: number, cy: numbe
     ctx.lineTo(cx + r * 0.12, cy + r * 0.22);
     ctx.stroke();
   }
+  cat_badges(ctx, k, cx, cy, r);
+  ctx.restore();
+}
+
+/** Starred and barrier-cutter badges, drawn over either cat style. */
+function cat_badges(ctx: CanvasRenderingContext2D, k: Cat, cx: number, cy: number, r: number) {
   if (k.starred) star(ctx, cx + r * 0.78, cy - r * 0.72, r * 0.38, '#ffd400');
   if (k.clearsBarriers) {
     const bx = cx + r * 0.7, by = cy + r * 0.62;
@@ -369,5 +381,4 @@ export function cat(ctx: CanvasRenderingContext2D, k: Cat, cx: number, cy: numbe
     ctx.fillStyle = ctx.strokeStyle;
     ctx.fill();
   }
-  ctx.restore();
 }

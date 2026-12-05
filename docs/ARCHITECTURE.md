@@ -69,3 +69,7 @@ for a web app that has not been opened for a long time, so Settings has Export/I
 ## Free drag
 
 `BoardView` lets the piece follow the finger in any direction. On a scratch board it walks toward the finger one cell at a time, taking a step only if `applySlide` allows it (it tries the dominant axis first, then the other, so it rounds corners). If the finger comes back past the last step, that step is undone. On release the route is merged into legs (`{dir, mag}`) and committed with `Game.applyLegs` / `applyAndResolveLegs`. Legs run without the removal pass, then pickups, removal and counters run once, so the whole drag is one counted move and one undo step, as on iOS.
+
+## Cat sprites
+
+Cats are painted helmet-kitten sprites, not vector shapes. `public/cats/helm-atlas.webp` holds one row per `COLORS` index, 24 idle frames per row (120 x 138 px each). `tools/make-cat-atlas.py` builds it from the painted-rig bake sheets; black is the gray kitten darkened because no black bake looked good. `src/render/cat-sprites.ts` loads the atlas and `draw.cat` blits the frame for the current time (offset per cat id so they do not move in sync). Hidden-colour cats and any load failure fall back to the old vector cat. The board redraws at about 12 fps while idle, and `prefers-reduced-motion` freezes the cats on frame 0.
