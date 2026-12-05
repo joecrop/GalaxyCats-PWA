@@ -1,6 +1,6 @@
 // Procedural drawing for every piece. All functions draw into a cell-sized square at (x, y) with side `s`.
 import type { Cat, Cell, Dir } from '../engine/types';
-import { colorCss, shade } from './palette';
+import { colorCss, rgbOf, shade } from './palette';
 import { drawCatSprite } from './cat-sprites';
 
 const TAU = Math.PI * 2;
@@ -68,41 +68,166 @@ export function arrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, siz
 }
 
 /** One cell of a galaxy. `joinR`/`joinD` extend the tile into its same-piece neighbours to form a polyomino. */
-export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, joinR: boolean, joinD: boolean) {
+type RGB = [number, number, number];
+const rgba = (c: RGB, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const lift = (c: RGB, k: number): RGB => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
+function hueShift(c: RGB, deg: number): RGB {
+  const [r, g, b] = [c[0] / 255, c[1] / 255, c[2] / 255], mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  const sat = mx ? d / mx : 0;
+  h = (h + deg + 360) % 360;
+  const k = h / 60, cc = mx * sat, x = cc * (1 - Math.abs((k % 2) - 1)), m = mx - cc;
+  const q = k < 1 ? [cc, x, 0] : k < 2 ? [x, cc, 0] : k < 3 ? [0, cc, x] : k < 4 ? [0, x, cc] : k < 5 ? [x, 0, cc] : [cc, 0, x];
+  return [(q[0]! + m) * 255, (q[1]! + m) * 255, (q[2]! + m) * 255];
+}
+function hash01(seed: number, i: number): number {
+  let h = (seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+function strHash(str: string): number { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
+
+/** Point on the perimeter of a rounded rect (x,y,w,h,r) at fraction u in [0,1), inset by d. */
+function perimeter(x0: number, y0: number, w0: number, h0: number, r0: number, u: number, d: number): [number, number] {
+  const x = x0 + d, y = y0 + d, w = w0 - 2 * d, h = h0 - 2 * d, r = Math.max(1, r0 - d);
+  const sw = w - 2 * r, sh = h - 2 * r, arc = (Math.PI * r) / 2, L = 2 * sw + 2 * sh + 4 * arc;
+  let t = (((u % 1) + 1) % 1) * L;
+  if (t < sw) return [x + r + t, y]; t -= sw;
+  if (t < arc) { const a = -Math.PI / 2 + t / r; return [x + w - r + r * Math.cos(a), y + r + r * Math.sin(a)]; } t -= arc;
+  if (t < sh) return [x + w, y + r + t]; t -= sh;
+  if (t < arc) { const a = t / r; return [x + w - r + r * Math.cos(a), y + h - r + r * Math.sin(a)]; } t -= arc;
+  if (t < sw) return [x + w - r - t, y + h]; t -= sw;
+  if (t < arc) { const a = Math.PI / 2 + t / r; return [x + r + r * Math.cos(a), y + h - r + r * Math.sin(a)]; } t -= arc;
+  if (t < sh) return [x, y + h - r - t]; t -= sh;
+  const a = Math.PI + t / r;
+  return [x + r + r * Math.cos(a), y + r + r * Math.sin(a)];
+}
+
+/**
+ * Galaxy cell: a black body with a glittering colored edge. Soft drifting nebula clouds (hue-shifted) plus fine
+ * stardust lanes that stream around the rim, inner lanes faster. Sides that join another cell of the same piece
+ * get no edge, so a multi-cell piece reads as one shape.
+ */
+export function galaxyCell(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, joinR: boolean, joinD: boolean, joinL: boolean, joinU: boolean, t: number) {
   const veiled = (c.reveal ?? 0) > 0;
   const pad = s * 0.06;
   const w = s - pad * 2;
-  const fillA = veiled ? '#b8b8c0' : shade(c.color, 0.18);
-  const fillB = veiled ? '#9a9aa6' : colorCss(c.color);
-  const g = ctx.createLinearGradient(x, y, x, y + s);
-  g.addColorStop(0, fillA);
-  g.addColorStop(1, fillB);
-  ctx.fillStyle = g;
-  ctx.strokeStyle = veiled ? '#6d6d78' : shade(c.color, -0.35);
-  ctx.lineWidth = Math.max(1.5, s * 0.04);
-  roundRect(ctx, x + pad, y + pad, w, w, s * 0.2);
-  ctx.fill();
-  ctx.stroke();
-  const bridge = (bx: number, by: number, bw: number, bh: number) => {
-    ctx.fillStyle = fillB;
-    ctx.fillRect(bx, by, bw, bh);
-  };
-  if (joinR) bridge(x + s - pad - 1, y + pad + s * 0.08, pad * 2 + 2, w - s * 0.16);
-  if (joinD) bridge(x + pad + s * 0.08, y + s - pad - 1, w - s * 0.16, pad * 2 + 2);
-  if (!veiled) {
-    // soft galaxy swirl
-    ctx.save();
-    ctx.globalAlpha = 0.28;
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = s * 0.05;
-    ctx.beginPath();
-    ctx.arc(x + s / 2, y + s / 2, s * 0.22, 0.4, 4.4);
+  const r0 = s * 0.2;
+  if (veiled) {
+    const g = ctx.createLinearGradient(x, y, x, y + s);
+    g.addColorStop(0, '#b8b8c0');
+    g.addColorStop(1, '#9a9aa6');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#6d6d78';
+    ctx.lineWidth = Math.max(1.5, s * 0.04);
+    roundRect(ctx, x + pad, y + pad, w, w, r0);
+    ctx.fill();
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x + s / 2, y + s / 2, s * 0.1, 3.2, 7.4);
-    ctx.stroke();
-    ctx.restore();
+    if (joinR) { ctx.fillStyle = '#9a9aa6'; ctx.fillRect(x + s - pad - 1, y + pad + s * 0.08, pad * 2 + 2, w - s * 0.16); }
+    if (joinD) { ctx.fillStyle = '#9a9aa6'; ctx.fillRect(x + pad + s * 0.08, y + s - pad - 1, w - s * 0.16, pad * 2 + 2); }
+    return;
   }
+  const col = rgbOf(c.color);
+  const band = s * 0.27;
+  const px = x + pad, py = y + pad;
+  const seed = strHash(`${c.pieceId ?? ''}|${c.color}`);
+  const time = t / 1000;
+  // black body (and the bridges to joined neighbours)
+  ctx.fillStyle = '#02020a';
+  roundRect(ctx, px, py, w, w, r0);
+  ctx.fill();
+  if (joinR) ctx.fillRect(x + s - pad - 1, y + pad + s * 0.08, pad * 2 + 2, w - s * 0.16);
+  if (joinD) ctx.fillRect(x + pad + s * 0.08, y + s - pad - 1, w - s * 0.16, pad * 2 + 2);
+
+  ctx.save();
+  roundRect(ctx, px, py, w, w, r0);
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  // inner rim light: layered strokes falling off inward
+  roundRect(ctx, px, py, w, w, r0);
+  for (let k = 6; k >= 1; k--) {
+    ctx.lineWidth = (band * 2 * k) / 6;
+    ctx.strokeStyle = rgba(col, 0.075);
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // joined sides: wipe the rim so the piece reads as one body
+  const m = band + pad;
+  const gap = s * 0.08;
+  const fade = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, '#02020a');
+    g.addColorStop(0.55, 'rgba(2,2,10,0.85)');
+    g.addColorStop(1, 'rgba(2,2,10,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(rx, ry, rw, rh);
+  };
+  if (joinR) fade(x + s, 0, x + s - m, 0, x + s - m, y, m + pad, s);
+  if (joinL) fade(x, 0, x + m, 0, x, y, m + pad, s);
+  if (joinD) fade(0, y + s, 0, y + s - m, x, y + s - m, s, m + pad);
+  if (joinU) fade(0, y, 0, y + m, x, y, s, m + pad);
+  ctx.globalCompositeOperation = 'lighter';
+  const skip = (qx: number, qy: number) => {
+    const inStraightY = qy > py + r0 && qy < py + w - r0, inStraightX = qx > px + r0 && qx < px + w - r0;
+    return (joinR && inStraightY && qx > px + w - m) || (joinL && inStraightY && qx < px + m) ||
+      (joinD && inStraightX && qy > py + w - m) || (joinU && inStraightX && qy < py + m);
+  };
+  // nebula clouds
+  for (let i = 0; i < 5; i++) {
+    const u = hash01(seed, i) + time * (hash01(seed, i + 40) - 0.5) * 0.05;
+    const d = band * (0.05 + hash01(seed, i + 10) * 0.55) + band * 0.06 * Math.sin(time * 0.7 + i * 2);
+    const [qx, qy] = perimeter(px, py, w, w, r0, u, d);
+    if (skip(qx, qy)) continue;
+    const cc = hueShift(col, (hash01(seed, i + 20) - 0.5) * 70), rad = s * (0.13 + hash01(seed, i + 30) * 0.1);
+    const g = ctx.createRadialGradient(qx, qy, 0, qx, qy, rad);
+    g.addColorStop(0, rgba(cc, 0.45));
+    g.addColorStop(1, rgba(cc, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(qx - rad, qy - rad, rad * 2, rad * 2);
+  }
+  // stardust lanes: inner lanes are faster and brighter
+  const per = Math.max(10, Math.round(s * 0.42));
+  for (let l = 0; l < 3; l++) {
+    const f = l / 2, speed = 0.05 - l * 0.013, dBase = band * (0.1 + l * 0.27);
+    for (let i = 0; i < per; i++) {
+      const k = l * 1000 + i;
+      const u = hash01(seed, k + 100) + time * speed;
+      const [qx, qy] = perimeter(px, py, w, w, r0, u, Math.max(1, dBase + (hash01(seed, k + 200) - 0.5) * s * 0.05));
+      if (skip(qx, qy)) continue;
+      const tw = 0.55 + 0.45 * Math.sin(time * 3 + hash01(seed, k + 300) * 6.28);
+      ctx.fillStyle = rgba(lift(col, 0.65 * (1 - f)), (0.3 + 0.6 * (1 - f)) * tw);
+      const sz = Math.max(0.7, s * (0.011 + hash01(seed, k + 400) * 0.014));
+      ctx.fillRect(qx - sz / 2, qy - sz / 2, sz, sz);
+    }
+  }
+  // one travelling glint
+  {
+    const [qx, qy] = perimeter(px, py, w, w, r0, hash01(seed, 7) + time * 0.09, band * 0.18);
+    if (!skip(qx, qy)) {
+      const rad = s * 0.1, g = ctx.createRadialGradient(qx, qy, 0, qx, qy, rad);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.4, rgba(col, 0.5));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(qx - rad, qy - rad, rad * 2, rad * 2);
+    }
+  }
+  ctx.restore();
+  // crisp edge line, interrupted by the joins
+  ctx.save();
+  roundRect(ctx, px, py, w, w, r0);
+  ctx.lineWidth = Math.max(1.2, s * 0.03);
+  ctx.strokeStyle = rgba(lift(col, 0.3), 0.9);
+  ctx.stroke();
+  ctx.restore();
+  // paint the joins over the line so no seam shows between cells of one piece
+  ctx.fillStyle = '#02020a';
+  if (joinR) ctx.fillRect(x + s - pad - 2, py + gap - 0.5, pad * 2 + 4, w - gap * 2 + 1);
+  if (joinD) ctx.fillRect(px + gap - 0.5, y + s - pad - 2, w - gap * 2 + 1, pad * 2 + 4);
+  if (joinL) ctx.fillRect(x - pad - 2, py + gap - 0.5, pad * 2 + 4, w - gap * 2 + 1);
+  if (joinU) ctx.fillRect(px + gap - 0.5, y - pad - 2, w - gap * 2 + 1, pad * 2 + 4);
 }
 
 export function galaxyDecor(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, cap: number | undefined, showCap: boolean) {

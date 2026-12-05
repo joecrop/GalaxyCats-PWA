@@ -72,4 +72,8 @@ for a web app that has not been opened for a long time, so Settings has Export/I
 
 ## Cat sprites
 
-Cats are painted helmet-kitten sprites, not vector shapes. `public/cats/helm-atlas.webp` holds one row per `COLORS` index, 24 idle frames per row (120 x 138 px each). `tools/make-cat-atlas.py` builds it from the painted-rig bake sheets; black is the gray kitten darkened because no black bake looked good. `src/render/cat-sprites.ts` loads the atlas and `draw.cat` blits the frame for the current time (offset per cat id so they do not move in sync). Hidden-colour cats and any load failure fall back to the old vector cat. The board redraws at about 12 fps while idle, and `prefers-reduced-motion` freezes the cats on frame 0.
+Cats are painted helmet-kitten sprites, not vector shapes. `public/cats/helm-atlas.webp` holds one row per `COLORS` index, 24 idle frames per row (120 x 138 px each). `tools/make-cat-atlas.py` builds it from the painted-rig bake sheets; every colour is a whole-cat recolor (main fur in the colour, patches a lighter tint), baked from the painted-rig sheets. `src/render/cat-sprites.ts` loads the atlas and `draw.cat` blits the frame for the current time (offset per cat id so they do not move in sync). Hidden-colour cats and any load failure fall back to the old vector cat. The board redraws at about 12 fps while idle, and `prefers-reduced-motion` freezes the cats on frame 0.
+
+## Galaxy look
+
+`draw.galaxyCell` paints a black body with a glittering colored edge: inner rim light, five drifting nebula clouds (hue-shifted around the piece colour), three lanes of stardust streaming around the rim (inner lanes faster), one travelling glint, and a thin edge line. Sides that join another cell of the same piece fade to black with no edge, so a multi-cell piece reads as one body. All randomness is hashed from the piece id, so the pattern does not reshuffle when a piece moves. The board redraws at about 20 fps while idle.

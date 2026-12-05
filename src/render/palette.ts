@@ -21,3 +21,12 @@ export function shade(idx: number | undefined, amt: number): string {
   const f = (v: number) => to255(Math.max(0, Math.min(1, amt >= 0 ? v + (1 - v) * amt : v * (1 + amt))));
   return `rgb(${f(base[0]!)},${f(base[1]!)},${f(base[2]!)})`;
 }
+
+/** 0-255 RGB of a game colour; very dark colours (black) are lifted so glows stay visible on the dark board. */
+export function rgbOf(idx: number | undefined): [number, number, number] {
+  const base = idx === undefined ? [0.7, 0.7, 0.95] : RGB[COLORS[idx]!];
+  let c: [number, number, number] = [to255(base[0]!), to255(base[1]!), to255(base[2]!)];
+  const lum = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  if (lum < 90) c = c.map(v => Math.round(v + (255 - v) * 0.55)) as [number, number, number];
+  return c;
+}

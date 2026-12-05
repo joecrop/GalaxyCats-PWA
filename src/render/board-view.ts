@@ -53,6 +53,7 @@ export class BoardView {
   private ro: ResizeObserver;
   private disposed = false;
   private lastDraw = 0;
+  private clock = 0;
   private offSprites: () => void;
 
   constructor(private canvas: HTMLCanvasElement, private ev: BoardEvents) {
@@ -300,8 +301,8 @@ export class BoardView {
     this.raf = requestAnimationFrame(t => { this.raf = 0; this.frame(t); });
   }
 
-  /** Cats idle-animate forever, but that only needs ~12 fps. */
-  private idleCats() { return catSpritesReady() && !!this.game && this.game.board.cats.length > 0; }
+  /** Cats and galaxies idle-animate forever, but that only needs ~20 fps. */
+  private idleCats() { return !!this.game; }
 
   private animating(now: number) {
     return !!this.drag || !!this.shake || (this.slideAnim && now - this.slideAnim.t0 < this.slideAnim.dur) ||
@@ -311,7 +312,7 @@ export class BoardView {
 
   private frame(now: number) {
     if (this.disposed || !this.game) return;
-    if (!this.animating(now) && this.idleCats() && now - this.lastDraw < 80) { this.kick(); return; }
+    if (!this.animating(now) && this.idleCats() && now - this.lastDraw < 48) { this.kick(); return; }
     this.lastDraw = now;
     this.draw(now);
     if (this.slideAnim && now - this.slideAnim.t0 >= this.slideAnim.dur) this.slideAnim = null;
@@ -325,6 +326,7 @@ export class BoardView {
   private ease(p: number) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3); }
 
   private draw(now: number) {
+    this.clock = now;
     const ctx = this.ctx;
     const b = this.drag?.board ?? this.game.board;
     const s = this.cs;
@@ -448,7 +450,7 @@ export class BoardView {
     const x = this.px(c.col) + off[0] * s, y = this.py(c.row) + off[1] * s;
     if (c.kind === 'comet_obstacle') { D.comet(ctx, x, y, s); return; }
     const same = (dc: number, dr: number) => piece.some(p => p.col === c.col + dc && p.row === c.row + dr && p.pieceId === c.pieceId);
-    D.galaxyCell(ctx, c, x, y, s, same(1, 0), same(0, 1));
+    D.galaxyCell(ctx, c, x, y, s, same(1, 0), same(0, 1), same(-1, 0), same(0, -1), this.clock);
     // The count badge sits on the first cell of the piece.
     const first = piece.reduce((a, p) => (p.row < a.row || (p.row === a.row && p.col < a.col) ? p : a), piece[0]!);
     D.galaxyDecor(ctx, c, x, y, s, c.pieceId !== undefined ? b.caps[c.pieceId] : undefined, !ghost ? first === c : first === c);
