@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game, starsFor } from '../src/engine/game';
+import { enumerateLegalMoves } from '../src/engine/slide';
 import { loadAllFromDisk } from './helpers';
 
 const { levels } = loadAllFromDisk();
@@ -23,12 +24,8 @@ describe('Game session', () => {
     const g = new Game(lv);
     expect(g.apply({ col: -5, row: 0, dir: 'L', mag: 1 })).toBeNull();
     expect(g.moves).toBe(0);
-    const first = g.board.cells.find(c => c.kind === 'dock')!;
-    let moved = false;
-    for (const dir of ['L', 'R', 'U', 'D'] as const) {
-      if (g.apply({ col: first.col, row: first.row, dir, mag: 1 })) { moved = true; break; }
-    }
-    expect(moved).toBe(true);
+    const move = enumerateLegalMoves(g.board)[0]!;
+    expect(g.apply(move)).not.toBeNull();
     expect(g.moves).toBe(1);
     expect(g.undo()).toBe(true);
     expect(g.moves).toBe(0);
