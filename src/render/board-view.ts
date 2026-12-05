@@ -20,7 +20,7 @@ export interface BoardEvents {
   onDragStart?(): void;
 }
 
-interface Ghost { cat: Cat | { color: number; starred: boolean; clearsBarriers: boolean; barrierColor?: number; id: number; col: number; row: number; hidden: boolean; spawn: number }; col: number; row: number; t0: number }
+interface Ghost { cat: Cat | { color: number; starred: boolean; clearsBarriers: boolean; barrierColor?: number; id: number; col: number; row: number; hidden: boolean; spawn: number }; col: number; row: number; t0: number; delay: number; tx: number; ty: number; spin: number }
 interface Spark { x: number; y: number; vx: number; vy: number; t0: number; color: number }
 interface Step { dir: Dir; board: Board; at: { col: number; row: number } }
 /** Free drag: the piece walks toward the finger one legal cell at a time on a scratch board; release commits the route as one move. */
@@ -282,16 +282,30 @@ export class BoardView {
     const vanished = before.cells.filter(c => c.kind === 'dock' && c.pieceId !== undefined && vanishedIds.has(c.pieceId));
     if (vanished.length) this.ghostPieces.push({ cells: vanished, bx: vx, by: vy, dx: mx - vx, dy: my - vy, t0: now });
 
-    for (const a of r.absorbed) this.addAbsorb(a, before, now);
+    const wait = SLIDE_MS + (ridden ? 160 : 0);
+    for (const a of r.absorbed) this.addAbsorb(a, before, now, wait);
   }
 
-  private addAbsorb(a: Absorbed, before: Board, now: number) {
+  /**
+   * The cat stays whole and on top of the galaxy while the galaxy slides in (`wait` ms), then tips and falls into it:
+   * it drifts toward the matching galaxy cell next to it, shrinking, spinning a little, and fades at the very end.
+   */
+  private addAbsorb(a: Absorbed, before: Board, now: number, wait: number) {
     const cat = before.cats.find(c => c.id === a.catId);
     if (!cat) return;
-    this.ghosts.push({ cat, col: a.col, row: a.row, t0: now });
+    const b = this.game.board;
+    let tx = 0, ty = 0.12;
+    for (const d of Object.values(DELTA)) {
+      const nc = a.col + d[0], nr = a.row + d[1];
+      if (nc < 0 || nr < 0 || nc >= b.cols || nr >= b.rows) continue;
+      const cell = b.cells[idx(b, nc, nr)];
+      if (cell && cell.kind === 'dock' && cell.color === a.color) { tx = d[0] * 0.5; ty = d[1] * 0.5; break; }
+    }
+    this.ghosts.push({ cat, col: a.col, row: a.row, t0: now, delay: wait, tx, ty, spin: (a.catId % 2 ? 1 : -1) * 0.7 });
+    const t0 = now + wait;
     for (let i = 0; i < 7; i++) {
       const ang = (i / 7) * Math.PI * 2 + Math.random() * 0.6;
-      this.sparks.push({ x: a.col + 0.5, y: a.row + 0.5, vx: Math.cos(ang) * (1.2 + Math.random()), vy: Math.sin(ang) * (1.2 + Math.random()), t0: now, color: a.color });
+      this.sparks.push({ x: a.col + 0.5 + tx * 0.6, y: a.row + 0.5 + ty * 0.6, vx: Math.cos(ang) * (1.2 + Math.random()), vy: Math.sin(ang) * (1.2 + Math.random()), t0, color: a.color });
     }
   }
 
@@ -316,7 +330,7 @@ export class BoardView {
     this.lastDraw = now;
     this.draw(now);
     if (this.slideAnim && now - this.slideAnim.t0 >= this.slideAnim.dur) this.slideAnim = null;
-    this.ghosts = this.ghosts.filter(g => now - g.t0 < ABSORB_MS);
+    this.ghosts = this.ghosts.filter(g => now - g.t0 < g.delay + ABSORB_MS);
     this.ghostPieces = this.ghostPieces.filter(g => now - g.t0 < ABSORB_MS);
     this.sparks = this.sparks.filter(s => now - s.t0 < 520);
     if (this.shake && now - this.shake.t0 > 320) this.shake = null;
@@ -421,13 +435,22 @@ export class BoardView {
       ctx.restore();
     }
 
-    // absorbing cats shrink and fade
+    // absorbing cats: whole and on top while the galaxy arrives, then they fall in
     for (const g of this.ghosts) {
-      const p = this.ease((now - g.t0) / ABSORB_MS);
-      D.cat(ctx, g.cat as Cat, this.px(g.col) + s / 2, this.py(g.row) + s * 0.52 - p * s * 0.1, s * 0.66 * (1 - p * 0.7), 1 - p);
+      const q = Math.min(1, Math.max(0, (now - g.t0 - g.delay) / ABSORB_MS));
+      const fall = q * q; // accelerate, like falling
+      const cx = this.px(g.col) + s / 2 + g.tx * s * fall, cy = this.py(g.row) + s * 0.52 + g.ty * s * fall;
+      const size = s * 0.66 * (1 - fall * 0.85), alpha = q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(g.spin * fall);
+      ctx.translate(-cx, -cy);
+      D.cat(ctx, g.cat as Cat, cx, cy, size, alpha);
+      ctx.restore();
     }
     for (const sp of this.sparks) {
       const p = (now - sp.t0) / 520;
+      if (p < 0) continue;
       ctx.globalAlpha = Math.max(0, 1 - p);
       ctx.fillStyle = colorCss(sp.color);
       ctx.beginPath();

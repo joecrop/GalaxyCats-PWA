@@ -77,3 +77,7 @@ Cats are painted helmet-kitten sprites, not vector shapes. `public/cats/helm-atl
 ## Galaxy look
 
 `draw.galaxyCell` paints a black body with a glittering colored edge: inner rim light, five drifting nebula clouds (hue-shifted around the piece colour), three lanes of stardust streaming around the rim (inner lanes faster), one travelling glint, and a thin edge line. Sides that join another cell of the same piece fade to black with no edge, so a multi-cell piece reads as one body. Concave corners (joined on two sides, diagonal cell missing) get a filler fillet with the same radius as the outer corners, and the two open edges that meet there stop short so the outline bends smoothly. All randomness is hashed from the piece id, so the pattern does not reshuffle when a piece moves. The board redraws at about 20 fps while idle.
+
+## Absorb animation
+
+When a galaxy takes a cat, the cat stays at full size and drawn above the galaxy while the galaxy slides in, then falls into the nearest matching galaxy cell: it drifts toward it with an accelerating ease, shrinks, spins slightly, fades in the last 30 %, and a spark burst fires at that moment (`addAbsorb` in `board-view.ts`).
