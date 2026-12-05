@@ -406,15 +406,6 @@ export class BoardView {
     }
     for (const e of b.edge) drawStatic(e);
 
-    // free cats (queue cats are drawn by their elevator)
-    const queued = new Set<number>();
-    for (const q of Object.values(b.queues)) for (const id of q) queued.add(id);
-    for (const k of b.cats) {
-      if (queued.has(k.id) || k.col < 0 || k.col >= b.cols || k.row < 0 || k.row >= b.rows) continue;
-      const hidden = k.hidden && !this.neighbourGalaxyMatches(b, k);
-      D.cat(ctx, k, this.px(k.col) + s / 2, this.py(k.row) + s * 0.52, s * 0.66, 1, hidden);
-    }
-
     // group links
     this.drawGroupLinks(ctx, b, offsetOf);
 
@@ -433,6 +424,15 @@ export class BoardView {
         this.drawGalaxyCell(ctx, c, gp.cells, [gp.bx + gp.dx * e, gp.by + gp.dy * e], b, true);
       }
       ctx.restore();
+    }
+
+    // free cats are always drawn above galaxies, dragged ones included (queue cats are drawn by their elevator)
+    const queued = new Set<number>();
+    for (const q of Object.values(b.queues)) for (const id of q) queued.add(id);
+    for (const k of b.cats) {
+      if (queued.has(k.id) || k.col < 0 || k.col >= b.cols || k.row < 0 || k.row >= b.rows) continue;
+      const hidden = k.hidden && !this.neighbourGalaxyMatches(b, k);
+      D.cat(ctx, k, this.px(k.col) + s / 2, this.py(k.row) + s * 0.52, s * 0.66, 1, hidden);
     }
 
     // absorbing cats: whole and on top while the galaxy arrives, then they fall in
