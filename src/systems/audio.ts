@@ -4,6 +4,8 @@ export type Sfx = 'slide' | 'collect' | 'illegal' | 'win' | 'lose' | 'undo' | 't
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 
+export const getAudio = () => ctx;
+
 /** Call from a pointer/click handler. Safe to call repeatedly. */
 export function unlockAudio() {
   if (!ctx) {

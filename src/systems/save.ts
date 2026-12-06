@@ -1,7 +1,7 @@
 // Player progress. localStorage, versioned JSON, one rotating backup, and file export/import so progress can move
 // between devices (there is no account or cloud). Pure functions over a `Storage`-like object so they are testable.
 
-export interface Settings { sound: boolean; haptics: boolean }
+export interface Settings { sound: boolean; haptics: boolean; music: boolean }
 export interface SaveData {
   v: 1;
   /** Best stars per level id (1-3). */
@@ -21,7 +21,7 @@ export interface KV {
 export const SAVE_KEY = 'galaxy-cats-save-v1';
 const BACKUP_KEY = `${SAVE_KEY}.prev`;
 
-export const freshSave = (): SaveData => ({ v: 1, stars: {}, skipped: {}, seen: [], settings: { sound: true, haptics: true } });
+export const freshSave = (): SaveData => ({ v: 1, stars: {}, skipped: {}, seen: [], settings: { sound: true, haptics: true, music: true } });
 
 /** Accepts anything, returns a valid SaveData or null. Used for both storage reads and imported files. */
 export function parseSave(raw: unknown): SaveData | null {
@@ -38,6 +38,7 @@ export function parseSave(raw: unknown): SaveData | null {
   if (s) {
     if (typeof s.sound === 'boolean') save.settings.sound = s.sound;
     if (typeof s.haptics === 'boolean') save.settings.haptics = s.haptics;
+    if (typeof s.music === 'boolean') save.settings.music = s.music;
   }
   return save;
 }

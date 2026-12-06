@@ -88,7 +88,7 @@ function Settings({ save, setSave, close }: { save: SaveData; setSave(s: SaveDat
   const [reset, setReset] = useState(false);
   const [dl, setDl] = useState<[number, number] | null>(null);
 
-  const toggle = (k: 'sound' | 'haptics') => setSave({ ...save, settings: { ...save.settings, [k]: !save.settings[k] } });
+  const toggle = (k: 'sound' | 'haptics' | 'music') => setSave({ ...save, settings: { ...save.settings, [k]: !save.settings[k] } });
 
   const doExport = () => {
     const url = URL.createObjectURL(new Blob([exportSave(save)], { type: 'application/json' }));
@@ -119,7 +119,8 @@ function Settings({ save, setSave, close }: { save: SaveData; setSave(s: SaveDat
     <div class="overlay" onClick={close}>
       <div class="sheet" onClick={e => e.stopPropagation()}>
         <h2>Settings</h2>
-        <label class="row"><span>Sound</span><input type="checkbox" checked={save.settings.sound} onChange={() => toggle('sound')} /></label>
+        <label class="row"><span>Music</span><input type="checkbox" checked={save.settings.music} onChange={() => toggle('music')} /></label>
+        <label class="row"><span>Sound effects</span><input type="checkbox" checked={save.settings.sound} onChange={() => toggle('sound')} /></label>
         <label class="row"><span>Vibration</span><input type="checkbox" checked={save.settings.haptics} onChange={() => toggle('haptics')} /></label>
         <button class="btn" onClick={() => void doDownload()} disabled={!!dl}>
           {dl ? `Saving… ${dl[0]}/${dl[1]}` : 'Save all levels for offline'}

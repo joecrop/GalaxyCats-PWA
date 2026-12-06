@@ -4,6 +4,7 @@ import { loadIndex } from '../levels/loader';
 import type { PackIndex } from '../levels/pack-format';
 import { firstOpenIndex, loadSave, markSeen, recordSkip, recordWin, writeSave, type SaveData } from '../systems/save';
 import { unlockAudio } from '../systems/audio';
+import { setMusic } from '../systems/music';
 import { Home } from './Home';
 import { LevelScreen } from './LevelScreen';
 
@@ -34,10 +35,13 @@ export function App() {
   }, []);
   // Audio can only start after a gesture on iOS; the first touch anywhere unlocks it.
   useEffect(() => {
-    const unlock = () => unlockAudio();
+    const unlock = () => { unlockAudio(); setMusic(musicOn.current); };
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
+  const musicOn = useRef(save.settings.music);
+  musicOn.current = save.settings.music;
+  useEffect(() => { setMusic(save.settings.music); }, [save.settings.music]);
 
   const ids = useMemo(() => index?.levels.map(l => l[0]) ?? [], [index]);
   // A hash pointing past the end of the track falls back to home.
