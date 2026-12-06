@@ -294,9 +294,9 @@ export function channelPipe(ctx: CanvasRenderingContext2D, x: number, y: number,
   const path = () => { ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(cx, cy); ctx.lineTo(ex, ey); };
   ctx.save();
   ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-  path(); ctx.strokeStyle = '#2a2f4d'; ctx.lineWidth = s * 0.52; ctx.stroke();
-  path(); ctx.strokeStyle = '#5b86c9'; ctx.lineWidth = s * 0.44; ctx.stroke();
-  path(); ctx.strokeStyle = '#0b1230'; ctx.lineWidth = s * 0.34; ctx.stroke();
+  path(); ctx.strokeStyle = '#3a4270'; ctx.lineWidth = s * 0.7; ctx.stroke();
+  path(); ctx.strokeStyle = '#7fb0ff'; ctx.lineWidth = s * 0.6; ctx.stroke();
+  path(); ctx.strokeStyle = '#0b1230'; ctx.lineWidth = s * 0.46; ctx.stroke();
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 5; i++) {
     const u = (t * 0.8 + i / 5) % 1;

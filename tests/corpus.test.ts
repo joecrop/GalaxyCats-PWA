@@ -21,6 +21,7 @@ describe('every level builds a sane board', () => {
   it('each cat color/star group has galaxies with enough total capacity (necessary for solvability)', () => {
     const bad: string[] = [];
     for (const l of levels) {
+      if (l.id.startsWith('gc-prism')) continue; // a prism recolors galaxies, so static capacity per color is not a bound
       const b = buildBoard(l);
       const cap = new Map<string, number>(); // "color:starred" -> total capacity
       const seen = new Set<string>();

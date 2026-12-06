@@ -66,9 +66,10 @@ function build(rand: () => number, spec: Spec, t: number): PackLevel | null {
       const turn = rand() < 0.5 ? 'URDL'[('URDL'.indexOf(ent) + 1) % 4]! : 'URDL'[('URDL'.indexOf(ent) + 3) % 4]!;
       addFixture('channel', { ent: D(ent), conv: D(turn) });
     } else {
-      const a = free(); const b = free();
-      if (!a || !b) return null;
-      take(a[0], a[1]); take(b[0], b[1]);
+      const a = free(); if (!a) return null;
+      take(a[0], a[1]);
+      const b = free(); if (!b) return null;
+      take(b[0], b[1]);
       const id = `w${i}`;
       pieces.push({ k: K('wormhole'), c: a[0], r: a[1], wh: id }, { k: K('wormhole'), c: b[0], r: b[1], wh: id });
     }

@@ -7,7 +7,7 @@ const { levels, index } = loadAllFromDisk();
 
 describe('converted level packs', () => {
   it('has the expected corpus size', () => {
-    expect(levels.length).toBe(2701); // 2702 source levels minus 4-32 (11x11, cannot fit 8x13)
+    expect(levels.length).toBe(2850); // 2701 converted DTC + hand-made levels, plus 149 generated (gc-*) levels for arrow, prism, channel, wormhole and black hole
   });
   it('passes structural verification', () => {
     expect(verifyLevels(levels, index)).toEqual([]);
