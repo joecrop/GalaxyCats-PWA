@@ -8,7 +8,7 @@ import { DELTA, type Absorbed, type Board, type Cat, type Cell, type Dir, type R
 import * as D from './draw';
 import { colorCss } from './palette';
 
-const STEP_AT = 0.55; // finger must be this far (in cells) past the piece to take the next step
+const STEP_AT = 0.7; // finger must be this far (in cells) past the piece to take the next step: a galaxy 70% over a cat takes it
 const RUBBER = 0.35;
 const SLIDE_MS = 130;
 const ABSORB_MS = 340;
@@ -50,6 +50,8 @@ export class BoardView {
   private ghosts: Ghost[] = [];
   private ghostPieces: { cells: Cell[]; bx: number; by: number; dx: number; dy: number; t0: number }[] = [];
   private sparks: Spark[] = [];
+  /** Cats the dragged galaxy has already taken (before release): when their fall began, and whether the sparks fired. */
+  private dragAbsorb = new Map<number, { t0: number; sparked: boolean }>();
   private raf = 0;
   private ro: ResizeObserver;
   private disposed = false;
@@ -160,6 +162,7 @@ export class BoardView {
       tx: 0, ty: 0, rx: 0, ry: 0, attempted: false, legal: { L: false, R: false, U: false, D: false },
     };
     this.drag = d;
+    this.dragAbsorb = new Map();
     this.refreshLegal(d);
     this.ev.onDragStart?.();
     this.kick();
@@ -249,15 +252,17 @@ export class BoardView {
     }
     const result = this.game.applyLegs(d.origin, legs);
     if (!result) { this.ev.onIllegal(); this.kick(); return; }
-    this.startMoveAnimation(d.before, d, result);
+    const early = this.dragAbsorb;
+    this.dragAbsorb = new Map();
+    this.startMoveAnimation(d.before, d, result, early);
     this.ev.onMove(result);
     this.kick();
   };
 
-  private cancel = () => { this.drag = null; this.kick(); };
+  private cancel = () => { this.drag = null; this.dragAbsorb = new Map(); this.kick(); };
 
   // ---- animation ----
-  private startMoveAnimation(before: Board, d: Drag, r: ResolveResult) {
+  private startMoveAnimation(before: Board, d: Drag, r: ResolveResult, early: Map<number, { t0: number; sparked: boolean }>) {
     const now = performance.now();
     const after = this.game.board;
     const mx = d.at.col - d.origin.col, my = d.at.row - d.origin.row; // committed displacement
@@ -284,14 +289,14 @@ export class BoardView {
     if (vanished.length) this.ghostPieces.push({ cells: vanished, bx: vx, by: vy, dx: mx - vx, dy: my - vy, t0: now });
 
     const wait = SLIDE_MS + (ridden ? 160 : 0);
-    for (const a of r.absorbed) this.addAbsorb(a, before, now, wait);
+    for (const a of r.absorbed) this.addAbsorb(a, before, now, wait, early.get(a.catId));
   }
 
   /**
    * The cat stays whole and on top of the galaxy while the galaxy slides in (`wait` ms), then tips and falls into it:
    * it drifts toward the matching galaxy cell next to it, shrinking, spinning a little, and fades at the very end.
    */
-  private addAbsorb(a: Absorbed, before: Board, now: number, wait: number) {
+  private addAbsorb(a: Absorbed, before: Board, now: number, wait: number, early?: { t0: number; sparked: boolean }) {
     const cat = before.cats.find(c => c.id === a.catId);
     if (!cat) return;
     const b = this.game.board;
@@ -302,8 +307,14 @@ export class BoardView {
       const cell = b.cells[idx(b, nc, nr)];
       if (cell && cell.kind === 'dock' && cell.color === a.color) { tx = d[0] * 0.5; ty = d[1] * 0.5; break; }
     }
-    this.ghosts.push({ cat, col: a.col, row: a.row, t0: now, delay: wait, tx, ty, spin: (a.catId % 2 ? 1 : -1) * 0.7 });
-    const t0 = now + wait;
+    if (early) {
+      // Already falling since mid-drag: carry on from there rather than starting over.
+      if (now - early.t0 < ABSORB_MS) this.ghosts.push({ cat, col: a.col, row: a.row, t0: early.t0, delay: 0, tx, ty, spin: (a.catId % 2 ? 1 : -1) * 0.7 });
+      if (early.sparked) return;
+    } else {
+      this.ghosts.push({ cat, col: a.col, row: a.row, t0: now, delay: wait, tx, ty, spin: (a.catId % 2 ? 1 : -1) * 0.7 });
+    }
+    const t0 = early ? now : now + wait;
     for (let i = 0; i < 7; i++) {
       const ang = (i / 7) * Math.PI * 2 + Math.random() * 0.6;
       this.sparks.push({ x: a.col + 0.5 + tx * 0.6, y: a.row + 0.5 + ty * 0.6, vx: Math.cos(ang) * (1.2 + Math.random()), vy: Math.sin(ang) * (1.2 + Math.random()), t0, color: a.color });
@@ -436,13 +447,40 @@ export class BoardView {
       const hidden = k.hidden && !this.neighbourGalaxyMatches(b, k);
       D.cat(ctx, k, this.px(k.col) + s / 2, this.py(k.row) + s * 0.52, s * 0.66, 1, hidden);
     }
-    // While dragging, cats a galaxy has covered are already gone from the scratch board, but they stay visible
-    // (and on top) until the drag is released, when they fall in.
+    // While dragging, cats the galaxy has covered (70% or more) are gone from the scratch board. They start falling in
+    // right away and follow the galaxy, so one drag can sweep through several cats.
     if (this.drag) {
+      const dr = this.drag;
       const here = new Set(b.cats.map(k => k.id));
-      for (const k of this.drag.before.cats) {
+      for (const id of [...this.dragAbsorb.keys()]) if (here.has(id)) this.dragAbsorb.delete(id); // the step was undone
+      for (const k of dr.before.cats) {
         if (here.has(k.id) || queued.has(k.id) || k.col < 0 || k.col >= b.cols || k.row < 0 || k.row >= b.rows) continue;
-        D.cat(ctx, k, this.px(k.col) + s / 2, this.py(k.row) + s * 0.52, s * 0.66, 1, false);
+        let e = this.dragAbsorb.get(k.id);
+        if (!e) { e = { t0: now, sparked: false }; this.dragAbsorb.set(k.id, e); }
+        // fall toward the nearest cell of the dragged galaxy, wherever the finger has it right now
+        let tx = k.col, ty = k.row, best = Infinity;
+        for (const u of dr.unit) {
+          const ux = u.col + dr.rx, uy = u.row + dr.ry;
+          const dd = (ux - k.col) ** 2 + (uy - k.row) ** 2 + (u.color === k.color ? 0 : 4);
+          if (dd < best) { best = dd; tx = ux; ty = uy; }
+        }
+        const q = Math.min(1, (now - e.t0) / ABSORB_MS);
+        const fall = q * q;
+        if (q >= 0.85 && !e.sparked) {
+          e.sparked = true;
+          for (let i = 0; i < 7; i++) {
+            const ang = (i / 7) * Math.PI * 2 + Math.random() * 0.6;
+            this.sparks.push({ x: tx + 0.5, y: ty + 0.5, vx: Math.cos(ang) * (1.2 + Math.random()), vy: Math.sin(ang) * (1.2 + Math.random()), t0: now, color: k.color });
+          }
+        }
+        if (q >= 1) continue;
+        const cx = this.px(k.col) + s / 2 + (tx - k.col) * s * fall, cy = this.py(k.row) + s * 0.52 + (ty - k.row) * s * fall;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((k.id % 2 ? 1 : -1) * 0.7 * fall);
+        ctx.translate(-cx, -cy);
+        D.cat(ctx, k, cx, cy, s * 0.66 * (1 - fall * 0.85), q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3);
+        ctx.restore();
       }
     }
 
