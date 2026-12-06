@@ -57,3 +57,9 @@ body {
 
 .section { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 4px 4px 2px; border-bottom: 1px solid var(--line); color: var(--accent); font-weight: 800; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .section .icon-btn { width: 28px; height: 28px; font-size: 0.9rem; }
+
+/* iOS ignores the manifest's portrait lock, so on a phone held sideways cover the game with a rotate hint. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #app { visibility: hidden; }
+  body::before { content: "↻  Turn your phone upright to play"; position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-weight: 800; font-size: 1.2rem; color: var(--ink); z-index: 100; }
+}
