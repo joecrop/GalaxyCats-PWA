@@ -23,7 +23,7 @@ export interface BoardEvents {
 
 interface Ghost { cat: Cat | { color: number; starred: boolean; clearsBarriers: boolean; barrierColor?: number; id: number; col: number; row: number; hidden: boolean; spawn: number }; col: number; row: number; t0: number; delay: number; tx: number; ty: number; spin: number }
 interface Spark { x: number; y: number; vx: number; vy: number; t0: number; color: number }
-interface Step { dir: Dir; board: Board; at: { col: number; row: number } }
+interface Step { dir: Dir; board: Board; at: { col: number; row: number }; ate: boolean }
 /** Free drag: the piece walks toward the finger one legal cell at a time on a scratch board; release commits the route as one move. */
 interface Drag {
   origin: { col: number; row: number }; before: Board; unit0: Cell[];
@@ -183,7 +183,7 @@ export class BoardView {
   private tryStep(board: Board, at: { col: number; row: number }, dir: Dir): Step | null {
     const r = applySlide({ col: at.col, row: at.row, dir, mag: 1 }, board, false, false, true);
     if (r.steps === 0) return null;
-    return { dir, board: r.board, at: { col: at.col + r.dx, row: at.row + r.dy } }; // a wormhole jump moves it further
+    return { dir, board: r.board, at: { col: at.col + r.dx, row: at.row + r.dy }, ate: r.board.cats.length < board.cats.length }; // a wormhole jump moves it further
   }
 
   private setBoard(d: Drag, board: Board, at: { col: number; row: number }) {
@@ -204,7 +204,7 @@ export class BoardView {
       const rx = d.tx - dispX, ry = d.ty - dispY;
       // Reverse the last step when the finger comes back past it.
       const last = d.stack[d.stack.length - 1];
-      if (last) {
+      if (last && !last.ate) { // a step that consumed a cat is final: the galaxy can't give it back
         const [lc, lr] = DELTA[last.dir];
         if (lc * rx + lr * ry <= -STEP_AT) {
           d.stack.pop();
