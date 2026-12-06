@@ -113,13 +113,25 @@ export function setMusic(on: boolean) {
     running = true;
     nextBar = ctx.currentTime + 0.1;
     timer = window.setInterval(tick, 400);
-    document.addEventListener('visibilitychange', () => {
-      const c = getAudio();
-      if (!c) return;
-      if (document.hidden) void c.suspend(); else void c.resume();
-    });
   }
   if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1; // after a long pause, do not replay a backlog
   tick();
 }
 void timer;
+
+// Leaving the app suspends audio; coming back resumes it. iOS may refuse to resume outside a gesture (the context
+// reports 'interrupted'), so the next touch retries as well.
+function revive() {
+  const c = getAudio();
+  if (!c) return;
+  if (document.hidden) { void c.suspend(); return; }
+  void c.resume().then(() => { if (want) setMusic(true); });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', revive);
+  window.addEventListener('pageshow', revive);
+  window.addEventListener('pointerdown', () => {
+    const c = getAudio();
+    if (c && c.state !== 'running') void c.resume().then(() => { if (want) setMusic(true); });
+  }, true);
+}
