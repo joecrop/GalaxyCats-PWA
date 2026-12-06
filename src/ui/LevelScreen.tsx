@@ -23,6 +23,10 @@ interface Props {
 }
 
 type Overlay = 'none' | 'pause' | 'won' | 'lost';
+const LOSS: Record<string, { title: string; body: string }> = {
+  detonated: { title: 'Supernova!', body: 'The core went off before it was full.' },
+  stranded: { title: 'Lost to a black hole', body: 'That galaxy is gone, and there are not enough left to take every kitten.' },
+};
 
 export function LevelScreen(p: Props) {
   const [level, setLevel] = useState<PackLevel | null>(null);
@@ -50,6 +54,7 @@ function Play({ level, ...p }: Props & { level: PackLevel }) {
   const [, bump] = useState(0);
   const rerender = () => bump(n => n + 1);
   const [overlay, setOverlay] = useState<Overlay>('none');
+  const loss = LOSS[game.outcome.kind] ?? LOSS.detonated!;
   const [armSkip, setArmSkip] = useState(false);
   const settings = useRef(p.settings);
   settings.current = p.settings;
@@ -70,7 +75,7 @@ function Play({ level, ...p }: Props & { level: PackLevel }) {
           haptic(st.haptics, 'win');
           p.onWin(level.id, game.stars);
           setTimeout(() => setOverlay('won'), 650);
-        } else if (r.outcome.kind === 'detonated') {
+        } else if (r.outcome.kind === 'detonated' || r.outcome.kind === 'stranded') {
           sfx(st.sound, 'lose');
           haptic(st.haptics, 'lose');
           setTimeout(() => setOverlay('lost'), 650);
@@ -159,8 +164,8 @@ function Play({ level, ...p }: Props & { level: PackLevel }) {
       {overlay === 'lost' && (
         <div class="overlay">
           <div class="sheet">
-            <h2>Supernova!</h2>
-            <p class="muted center-text">The core went off before it was full.</p>
+            <h2>{loss.title}</h2>
+            <p class="muted center-text">{loss.body}</p>
             <button class="btn primary" onClick={undo}>Undo last move</button>
             <button class="btn" onClick={restart}>Restart</button>
             <button class="btn" onClick={p.onHome}>Level select</button>

@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxy Cats: 20 styling ideas (SpriteCast and Codixel)</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0b1f; --panel:#14142e; --line:#2b2b55; --ink:#e9e9fb; --dim:#9a9ac6; --sc:#ff9ad0; --cx:#6fe0c5; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 20% -10%, #1b1b4a 0%, var(--bg) 60%); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { max-width:1100px; margin:0 auto; padding:36px 20px 8px; }
+  h1 { margin:0 0 6px; font-size:30px; letter-spacing:.2px; }
+  .lead { color:var(--dim); max-width:760px; margin:0 0 14px; }
+  .note { background:#1a1a3a; border:1px solid var(--line); border-radius:12px; padding:12px 14px; color:#c9c9ee; font-size:13.5px; max-width:900px; }
+  .note b { color:#fff; }
+  .bar { max-width:1100px; margin:18px auto 0; padding:0 20px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .chip { border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:7px 14px; border-radius:999px; cursor:pointer; font:inherit; font-size:14px; }
+  .chip[aria-pressed="true"] { background:#2a2a66; border-color:#6a6ad8; }
+  .chip.sc[aria-pressed="true"] { border-color:var(--sc); }
+  .chip.cx[aria-pressed="true"] { border-color:var(--cx); }
+  .sp { flex:1; }
+  .picks { max-width:1100px; margin:16px auto 0; padding:0 20px; }
+  .picks div { background:linear-gradient(90deg,#1d2a45,#1a1a3a); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:14px; }
+  main { max-width:1100px; margin:18px auto 60px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill,minmax(540px,1fr)); gap:16px; }
+  @media (max-width:600px){ main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
+  .card[hidden] { display:none; }
+  .card.sc { border-top:3px solid var(--sc); }
+  .card.cx { border-top:3px solid var(--cx); }
+  .views { display:grid; grid-template-columns:5fr 8fr; gap:1px; background:var(--line); align-items:stretch; }
+  .view { background:#0d0d26; position:relative; display:flex; align-items:center; }
+  .card.cx .view.big canvas { image-rendering:pixelated; }
+  .view canvas { display:block; width:100%; height:auto; aspect-ratio:1; }
+  .tag { position:absolute; left:8px; top:8px; font-size:11px; letter-spacing:.6px; text-transform:uppercase; color:#b9b9e6; background:rgba(10,10,30,.72); padding:2px 7px; border-radius:6px; }
+  .view.big .tag { color:#fff; background:rgba(60,60,160,.6); }
+  .body { padding:12px 14px 14px; display:flex; flex-direction:column; gap:6px; }
+  .top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .num { font-weight:700; font-size:12px; padding:2px 8px; border-radius:6px; color:#10102a; }
+  .sc .num { background:var(--sc); } .cx .num { background:var(--cx); }
+  h2 { margin:0; font-size:17px; }
+  .body p { margin:0; color:#cfcff0; font-size:13.5px; }
+  .body p b { color:#fff; font-weight:600; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .pill { font-size:11.5px; color:var(--dim); border:1px solid var(--line); padding:2px 8px; border-radius:999px; }
+  .pill.e-low { color:#9df0b5; border-color:#2f6b45; } .pill.e-med { color:#ffe08a; border-color:#7a6320; } .pill.e-high { color:#ffb0a0; border-color:#7d3a30; }
+  footer { max-width:1100px; margin:0 auto 50px; padding:0 20px; color:var(--dim); font-size:13px; }
+  footer a { color:#b7b7ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Galaxy Cats: 20 ways to restyle the grid pieces</h1>
+  <p class="lead">Ten ideas from each of two Claude Code skills, applied to the cats, galaxies, walls, dust, comets and elevators. Each card shows the <b>current look</b> on the left and the <b>idea</b> on the right. Everything animated here is live canvas.</p>
+  <div class="note"><b>Read this first:</b> these are hand-coded approximations of what each skill's technique produces. I did not run either skill, so none of this is real skill output. <b>Codixel</b> sprites are now 72 px, 4 times the density of the first round. <b>SpriteCast</b> examples are rendered per pixel with normals, specular, rim light, ambient occlusion and soft shadows, to approximate its 3D-guided look. The real SpriteCast generates art through an image API and is paid per asset, with prices in its README, so true output needs your OpenAI key and your OK on each cost.</div>
+</header>
+
+<div class="bar" id="bar">
+  <button class="chip" data-f="all" aria-pressed="true">All 20</button>
+  <button class="chip sc" data-f="sc" aria-pressed="false">SpriteCast (10)</button>
+  <button class="chip cx" data-f="cx" aria-pressed="false">Codixel (10)</button>
+  <span class="sp"></span>
+  <button class="chip" id="pause" aria-pressed="false">Pause animation</button>
+</div>
+
+<div class="picks"><div><b>If I had to pick:</b> Codixel 1, 2 and 3 (hue-shifted ramps, colored outlines, rim light) are the cheapest big upgrade, because they are pure code and add no asset weight. SpriteCast 2 (one consistent shadow) is the best painted-style addition. Codixel 6 and 10 give the cats the most personality.</div></div>
+
+<main id="grid"></main>
+
+<footer>
+  Sources: <a href="https://github.com/Sunghwan0112/spritecast">Sunghwan0112/spritecast</a> and <a href="https://github.com/mankidev/codixel">mankidev/codixel</a>. Effort tags are my own rough estimates for this PWA: Low is under half a day, Medium is about a day, High is several days or needs generated assets.
+</footer>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const hsh = (x, y, s = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
+const vnoise = (x, y, s = 0) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return lerp(lerp(hsh(xi, yi, s), hsh(xi + 1, yi, s), u), lerp(hsh(xi, yi + 1, s), hsh(xi + 1, yi + 1, s), u), v); };
+const fbm = (x, y, s = 0) => vnoise(x, y, s) * .6 + vnoise(x * 2.1, y * 2.1, s + 3) * .3 + vnoise(x * 4.3, y * 4.3, s + 7) * .1;
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const bay = (i, j) => (BAYER[j & 3][i & 3] + .5) / 16;
+
+const BASE = { pink: '#f58fbd', blue: '#2e87c2', cyan: '#47c9af', yellow: '#f5d140', white: '#f7f7f7', red: '#e84c3d', green: '#27ad61', orange: '#e67d21', black: '#2c3e50', purple: '#8f45ad', gold: '#d4aa0d' };
+function hex2hsl(hex) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  return [h, s, l];
+}
+const angDiff = (to, from) => ((to - from + 540) % 360) - 180;
+const hsl = (h, s, l, a = 1) => `hsla(${(h + 360) % 360},${Math.round(clamp(s, 0, 1) * 100)}%,${Math.round(clamp(l, 0, 1) * 100)}%,${a})`;
+const rampCache = {};
+/** Codixel's hueRamp idea: dark end turns cool, light end turns warm, saturation dips at both ends. */
+function ramp(color, n, shift) {
+  const key = color + n + shift; if (rampCache[key]) return rampCache[key];
+  const [h, s] = hex2hsl(BASE[color]); const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), w = Math.abs(t - .5) * 2;
+    if (shift) { const target = t < .5 ? 238 : 50; const hh = h + angDiff(target, h) * w * .32; out.push(hsl(hh, s * (1 - .3 * w) + .05, .15 + .72 * t)); }
+    else out.push(hsl(h, s, .18 + .56 * t));
+  }
+  return rampCache[key] = out;
+}
+const shadeCss = (color, l) => { const [h, s] = hex2hsl(BASE[color]); return hsl(h, s, l); };
+
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function drawPx(ctx, cv, cx, cy, size) { ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size); }
+function ell(ctx, x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fillStyle = fill; ctx.fill(); }
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+const inTri = (px, py, a, b, c) => { const s = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]); const p = [px, py];
+  const d1 = s(p, a, b), d2 = s(p, b, c), d3 = s(p, c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
+/* ---------- pixel buffer (Codixel-style), high density: sprites are 72 px, 4x the first round ---------- */
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+class Pix {
+  constructor(n) { this.n = n; this.c = new Array(n * n).fill(null); this.b = new Array(n * n).fill(-1); this.R = new Array(n * n).fill(null); }
+  band(i, j, b, R) { i = Math.round(i); j = Math.round(j); if (i < 0 || j < 0 || i >= this.n || j >= this.n) return; const k = j * this.n + i; b = clamp(b, 0, R.length - 1); this.b[k] = b; this.R[k] = R; this.c[k] = R[b]; }
+  col(i, j, css) { i = Math.round(i); j = Math.round(j); if (i < 0 || j < 0 || i >= this.n || j >= this.n) return; const k = j * this.n + i; this.c[k] = css; this.b[k] = -1; this.R[k] = null; }
+  has(i, j) { return i >= 0 && j >= 0 && i < this.n && j < this.n && this.c[j * this.n + i] !== null; }
+  bandAt(i, j) { return this.b[j * this.n + i]; }
+  line(x0, y0, x1, y1, fn) { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy, n = 0;
+    for (;;) { fn(x0, y0, n++); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+  /** rim: edge pixels facing the light (up or left) go one ramp step lighter. */
+  rim(steps = 1) { const n = this.n, nb = this.b.slice(); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (this.c[k] === null || this.b[k] < 0) continue;
+      if (!this.has(i, j - 1) || !this.has(i - 1, j) || !this.has(i - 1, j - 1)) nb[k] = Math.min(this.R[k].length - 1, this.b[k] + steps); }
+    for (let k = 0; k < nb.length; k++) if (this.R[k] && nb[k] !== this.b[k]) { this.b[k] = nb[k]; this.c[k] = this.R[k][nb[k]]; } return this; }
+  /** outline: 'black' or 'selout' (a mid ramp tone on the lit side, the darkest tone elsewhere). */
+  outline(mode, R) { const n = this.n, add = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (this.has(i, j)) continue;
+      const below = this.has(i, j + 1), right = this.has(i + 1, j), above = this.has(i, j - 1), left = this.has(i - 1, j);
+      if (!(below || right || above || left)) continue;
+      add.push([i, j, mode === 'selout' ? ((below || right) ? R[Math.floor(R.length * .45)] : R[0]) : '#0a0a14']); }
+    for (const [i, j, css] of add) this.col(i, j, css); return this; }
+  canvas() { const cv = mkCanvas(this.n, this.n), g = cv.getContext('2d'); for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) { const c = this.c[j * this.n + i]; if (c) { g.fillStyle = c; g.fillRect(i, j, 1, 1); } } return cv; }
+}
+const pxCache = new Map();
+function cached(key, fn) { let v = pxCache.get(key); if (!v) { v = fn(); pxCache.set(key, v); } return v; }
+/** Band index from a 0..1 value with a thin dither strip only where two bands meet. */
+function bandOf(v, K, i, j, dither) {
+  v = clamp(v, 0, .9999); const kf = v * K; let b = Math.floor(kf); const fr = kf - b;
+  if (dither === 'band') { const chk = (i + j) & 1; if (fr > .8 && chk) b++; else if (fr < .2 && b > 0 && chk) b--; }
+  else if (dither === 'full') b = Math.floor(kf + bay(i, j) - .5);
+  return clamp(b, 0, K - 1);
+}
+const N = 72;
+
+/* galaxy: o = { shift, dither, rim, outline, spin, gem } */
+function pxGalaxy(color, o = {}) {
+  const gemId = new Array(N * N).fill(-1), P = new Pix(N), K = 7, R = ramp(color, K, !!o.shift), C = 35.5, RAD = 31;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const dx = (i - C) / RAD, dy = (j - C) / RAD, d = Math.hypot(dx, dy); if (d > 1) continue;
+    const z = Math.sqrt(1 - d * d), a = Math.atan2(dy, dx); let v;
+    if (o.gem) {
+      const ring = d < .45 ? 0 : d < .74 ? 1 : 2, nsec = ring === 0 ? 8 : 16, off = ring === 1 ? .5 : 0, kk = Math.floor(((a + Math.PI) / TAU) * nsec + off), sa = ((kk + (ring === 1 ? 0 : .5) - off) / nsec) * TAU - Math.PI;
+      const tilt = ring === 0 ? .25 : ring === 1 ? .8 : 1; v = ring === 0 ? .78 + .12 * Math.cos(sa + 2.356) : .5 + .3 * tilt * Math.cos(sa + 2.356) + (kk % 2 ? .09 : -.09) + (ring === 1 ? .08 : -.06);
+      gemId[j * N + i] = ring * 100 + ((kk % nsec) + nsec) % nsec;
+    } else {
+      const arm = Math.sin(2 * (a - d * 3.8 + (o.spin || 0))), armB = Math.sin(2 * (a - d * 3.8 + (o.spin || 0)) + 1.2);
+      v = (-dx * .45 - dy * .55 + z * .72) * .8 + .14 + .23 * arm * (1 - d * .35) - .08 * armB * d + (d < .16 ? .22 : 0) + (fbm(i * .18, j * .18, 3) - .5) * .12;
+    }
+    P.band(i, j, bandOf(v, K, i, j, o.dither), R);
+  }
+  if (o.gem) { for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const id = gemId[j * N + i]; if (id < 0) continue; const e = (gemId[j * N + i + 1] !== id && gemId[j * N + i + 1] >= 0) || (gemId[(j + 1) * N + i] !== id && gemId[(j + 1) * N + i] >= 0); if (e) P.band(i, j, id < 100 ? K - 1 : Math.max(0, P.bandAt(i, j) - 3), R); } }
+  if (!o.gem) { for (let k = 0; k < 26; k++) { const a = hsh(k, 1) * TAU, r = Math.sqrt(hsh(k, 2)) * .82, x = C + Math.cos(a) * r * RAD, y = C + Math.sin(a) * r * RAD; P.band(x, y, K - 1, R); if (k % 5 === 0) { P.band(x + 1, y, K - 2, R); P.band(x, y + 1, K - 2, R); } } }
+  if (o.rim) P.rim(1);
+  // specular glint, drawn as a short stroke of the lightest ramp step
+  const gl = o.gem ? '#ffffff' : R[K - 1];
+  for (let q = 0; q < 6; q++) { P.col(21 + q, 17 - Math.floor(q * .2), gl); } for (let q = 0; q < 4; q++) P.col(19 + q, 20 + Math.floor(q * .5), gl); P.col(18, 22, R[K - 2]);
+  if (o.gem) { for (const [x, y] of [[26, 22], [27, 22], [28, 22], [27, 21], [27, 23]]) P.col(x, y, '#fff'); }
+  if (o.outline && o.outline !== 'none') P.outline(o.outline, R);
+  return P.canvas();
+}
+
+/* cat: o = { shift, rim, outline, blink, earL, earR, body, tail(0..1), look } */
+const IRIS = { orange: 'green', blue: 'yellow', pink: 'cyan', purple: 'yellow', green: 'yellow', cyan: 'orange', yellow: 'green', red: 'yellow', white: 'cyan', black: 'yellow', gold: 'green' };
+function pxCat(color, o = {}) {
+  const P = new Pix(N), K = 6, R = ramp(color, K, !!o.shift), pinkR = ramp('pink', 5, !!o.shift), irisR = ramp(IRIS[color] || 'yellow', 5, true);
+  const cx = 35.5, cy = o.body ? 30 : 41, rx = 26, ry = 21.5, eL = o.earL || 0, eR = o.earR || 0, ink = '#1a1230', lx = o.look || 0;
+  const tri = (a, b, c) => (i, j) => inTri(i, j, a, b, c);
+  const earL = tri([10, cy - 6 + eL], [13, cy - 31 + eL], [30, cy - 17]), earR = tri([61, cy - 6 + eR], [58, cy - 31 + eR], [41, cy - 17]);
+  const innerL = tri([15, cy - 11 + eL], [16.5, cy - 25 + eL], [26, cy - 16]), innerR = tri([56, cy - 11 + eR], [54.5, cy - 25 + eR], [45, cy - 16]);
+  if (o.body) {
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const nx = (i - cx) / 19, ny = (j - 58) / 12.5; if (nx * nx + ny * ny <= 1) P.band(i, j, bandOf(.55 + (-nx * .25 - ny * .3) * .5 + (fbm(i * .2, j * .2, 5) - .5) * .1, K, i, j, 'band'), R); }
+    for (const px of [-8, 8]) for (let j = 66; j < 70; j++) for (let i = cx + px - 4; i < cx + px + 4; i++) { const q = Math.hypot((i - cx - px) / 4.2, (j - 68) / 3); if (q < 1) P.band(i, j, 3 + (j < 67 ? 1 : 0) + (i < cx + px - 1 ? 1 : 0), R); }
+    if (o.tail !== undefined) { const t = o.tail; for (let s = 0; s < 26; s++) { const q = s / 25, ang = -.15 - q * 1.5 + t * .55, x = 52 + Math.sin(ang * -1 + .6) * s * .9 + q * 4, y = 66 - Math.cos(ang) * s * .95 * (1 - q * .1) - q * 6; for (let w = -2; w <= 2; w++) P.band(x + w * .6, y + Math.abs(w) * .3, w <= -1 ? 4 : w >= 1 ? 1 : 3, R); } }
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    let nx = (i - cx) / rx, ny = (j - cy) / ry, d2 = nx * nx + ny * ny, inHead = d2 <= 1;
+    for (const bx of [12, 59]) { const q = ((i - bx) / 6.5) ** 2 + ((j - (cy + 6)) / 5) ** 2; if (q <= 1) { inHead = true; nx = (i - cx) / rx; ny = (j - cy) / ry; d2 = Math.min(d2, .98); } }
+    if (inHead) {
+      const z = Math.sqrt(Math.max(0, 1 - d2)); let v = (-nx * .4 - ny * .5 + z * .7) * .85 + .1 + (fbm(i * .3, j * .3, 9) - .5) * .1;
+      const mq = ((i - cx) / 12) ** 2 + ((j - (cy + 9)) / 7.5) ** 2; if (mq < 1) v += .22 + (1 - mq) * .08;
+      P.band(i, j, bandOf(v, K, i, j, 'band'), R);
+    } else if (earL(i, j) || earR(i, j)) P.band(i, j, i < cx ? 2 : 1, R);
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (innerL(i, j) || innerR(i, j)) P.band(i, j, 1 + (j < cy - 17 ? 1 : 0) + (i < cx ? 1 : 0), pinkR);
+  // fur: short darker strokes pointing away from the nose, only where the head is lit mid-tone
+  for (let k = 0; k < 70; k++) { const a = hsh(k, 21) * TAU, r = Math.sqrt(hsh(k, 22)) * .92, x = cx + Math.cos(a) * r * rx, y = cy + Math.sin(a) * r * ry; if (!P.has(Math.round(x), Math.round(y)) || Math.abs(x - cx) < 14 && y > cy - 4 && y < cy + 16) continue;
+    const b = P.bandAt(Math.round(x), Math.round(y)); if (b < 1) continue; P.line(x, y, x + Math.cos(a) * 3, y + Math.sin(a) * 3, (px, py, n) => { if (P.has(px, py) && P.bandAt(px, py) >= 0 && n < 3) P.band(px, py, Math.max(0, b - 1), R); }); }
+  // tabby brow
+  for (const x of [-6, 0, 6]) for (let y = 0; y < 6 - Math.abs(x) * .3; y++) P.band(cx + x, cy - 17 + y + Math.abs(x) * .25, 1, R);
+  if (o.rim) P.rim(1);
+  // eyes
+  const ey = cy + 2;
+  for (const [ex, side] of [[cx - 12.5 + lx, -1], [cx + 12.5 + lx, 1]]) {
+    if (o.blink) { P.line(ex - 5, ey + 1, ex + 5, ey + 1, (x, y) => P.col(x, y, ink)); P.line(ex - 5, ey + 2, ex - 3, ey + 3, (x, y) => P.col(x, y, ink)); P.line(ex + 5, ey + 2, ex + 3, ey + 3, (x, y) => P.col(x, y, ink)); continue; }
+    for (let j = -8; j <= 8; j++) for (let i = -6; i <= 6; i++) {
+      const q = (i / 5.6) ** 2 + (j / 7) ** 2; if (q > 1) continue;
+      let css = ink; const iq = (i / 4.5) ** 2 + ((j - 1) / 5.6) ** 2;
+      if (iq < 1 && j > -5) css = irisR[clamp(Math.floor((j + 5) / 11 * 4 + .6), 0, 4)];
+      if (Math.abs(i) <= 1 && j > -4 && j < 6) css = ink;
+      P.col(ex + i, ey + j, css);
+    }
+    P.col(ex - 2, ey - 4, '#fff'); P.col(ex - 3, ey - 4, '#fff'); P.col(ex - 2, ey - 3, '#fff'); P.col(ex - 3, ey - 3, '#fff'); P.col(ex + 2, ey + 3, '#ffffffcc');
+    P.line(ex - 5, ey - 6, ex + 5, ey - 6, (x, y) => P.col(x, y, ink));
+  }
+  // nose, mouth, whiskers
+  const nyy = cy + 10; for (let r = 0; r < 4; r++) for (let q = -(3 - r); q <= 3 - r; q++) P.band(cx + q, nyy + r, 3 - Math.floor(r / 2) + (q < 0 ? 1 : 0), pinkR);
+  P.col(cx - 1, nyy, '#ffe3ee'); P.col(cx, nyy, '#ffe3ee');
+  P.line(cx, nyy + 4, cx, nyy + 6, (x, y) => P.col(x, y, ink)); P.line(cx, nyy + 6, cx - 4, nyy + 8, (x, y) => P.col(x, y, ink)); P.line(cx, nyy + 6, cx + 4, nyy + 8, (x, y) => P.col(x, y, ink));
+  const wh = R[K - 1];
+  for (let w = 0; w < 3; w++) for (const sgn of [-1, 1]) P.line(cx + sgn * 15, nyy + 1 + w * 2, cx + sgn * 33, nyy - 3 + w * 4, (x, y, n) => { if (n > 2) P.col(x, y, wh); });
+  if (o.outline && o.outline !== 'none') P.outline(o.outline, R);
+  return P.canvas();
+}
+
+function pxWall(o = {}) {
+  const P = new Pix(N), K = 7, R = ramp('black', K, !!o.shift), BH = 12, BW = 24;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const row = Math.floor(j / BH), off = row % 2 ? BW / 2 : 0, xx = i + off, bx = xx % BW, by = j % BH, bi = Math.floor(xx / BW);
+    if (by >= BH - 2 || bx >= BW - 2) { P.band(i, j, 0, R); continue; }
+    let b = 3 + (hsh(row, bi, 4) > .6 ? 1 : 0) - (hsh(row, bi, 5) > .75 ? 1 : 0);
+    if (by < 2) b += 2; else if (by < 3) b += 1; if (bx < 2) b += 1; if (by >= BH - 4) b -= 1; if (bx >= BW - 4) b -= 1;
+    b += Math.round((fbm(i * .22 + row * 5, j * .22) - .5) * 3); if (hsh(i, j, 8) > .985) b += 2;
+    P.band(i, j, b, R);
+  }
+  for (const [x, y, len] of [[10, 5, 9], [40, 30, 8], [56, 54, 7]]) { let cx = x, cy = y; for (let k = 0; k < len; k++) { cx += hsh(k, x) > .5 ? 1 : 0; cy += 1; if (P.has(cx, cy)) P.band(cx, cy, 1, R); } }
+  return P.canvas();
+}
+function pxDust(seed, t = 0) {
+  const P = new Pix(N), K = 6, R = ramp('purple', K, true);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = Math.hypot(i - 35.5, j - 35.5) / 34, v = fbm(i * .06 + seed + t * .3, j * .06 + t * .15, 2) * 1.4 + .12 - d * .5 + (fbm(i * .2, j * .2, 5) - .5) * .1;
+    if (v > .5) P.band(i, j, bandOf((v - .5) * 1.5, K, i, j, 'band'), R); }
+  for (let k = 0; k < 18; k++) { const x = Math.round(8 + hsh(k, 3 + seed) * 56), y = Math.round(8 + hsh(k, 4 + seed) * 56); if (P.has(x, y)) P.col(x, y, '#f3e6ff'); }
+  return P.canvas();
+}
+function pxAsteroid(seed, shift) {
+  const P = new Pix(N), K = 7, R = ramp('black', K, !!shift), craters = [[-.3, .25, .3], [.35, -.28, .22], [.1, .5, .15], [-.1, -.35, .12]];
+  const H = (u, v) => { let h = 0; const d = Math.hypot(u, v);
+    for (const [cx, cy, cr] of craters) { const q = Math.hypot(u - cx, v - cy) / cr; if (q < 1.3) h += -.2 * (1 - smooth(0, 1, q)) + .07 * Math.exp(-(((q - 1.05) / .13) ** 2)); }
+    return Math.sqrt(Math.max(0, 1 - d * d)) * .8 + (fbm(u * 4 + seed, v * 4, 1) - .5) * .25 + h; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = (i - 35.5) / 33, v = (j - 35.5) / 33, a = Math.atan2(v, u), r = .84 + .12 * (vnoise(Math.cos(a) * 1.8 + seed, Math.sin(a) * 1.8, 1) - .5) * 2, d = Math.hypot(u, v) / r; if (d > 1) continue;
+    const e = .03, hx = H(u + e, v) - H(u - e, v), hy = H(u, v + e) - H(u, v - e), nz = 1, nl = Math.hypot(hx * 2.4, hy * 2.4, nz), dif = clamp((-hx * 2.4 * -.5 + -hy * 2.4 * -.62 + nz * .6) / nl, 0, 1);
+    const cav = (H(u, v) - (H(u + .12, v) + H(u - .12, v) + H(u, v + .12) + H(u, v - .12)) / 4) * 4;
+    P.band(i, j, bandOf(.14 + dif * .85 + clamp(cav, -.2, .1) + (fbm(i * .3, j * .3, 7) - .5) * .12, K, i, j, 'band'), R);
+  }
+  return P.canvas();
+}
+function pxComet(t) {
+  const W = 96, P = new Pix(W), K = 6, R = ramp('cyan', K, true), hx = 68, hy = 50, hr = 17;
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const dx = i - hx, dy = j - hy, d = Math.hypot(dx, dy);
+    if (d <= hr) { const z = Math.sqrt(1 - (d / hr) ** 2), facet = Math.floor((Math.atan2(dy, dx) + Math.PI) / TAU * 9) % 2; P.band(i, j, bandOf((-dx * .018 - dy * .022 + z * .75) * .85 + .08 + facet * .07 + (d < 5 ? .1 : 0), K, i, j, 'band'), R); continue; }
+    if (dx < 0) { const along = -dx / 66, w = (1 - along) * 15 + 1.5; const off = Math.abs(dy + dx * .1 + (fbm(i * .07 - t * 1.4, j * .09, 4) - .5) * (6 + along * 26)); const v = (1 - off / w) * (1 - along * .85) + (fbm(i * .13 - t * 2.2, j * .13, 6) - .5) * .4;
+      if (v > .2) P.band(i, j, bandOf((v - .2) * 1.15, K - 1, i, j, 'band'), R); }
+  }
+  for (let k = 0; k < 14; k++) { const ph = (t * .6 + hsh(k, 2)) % 1, x = hx - hr - ph * 56, y = hy + (hsh(k, 3) - .5) * 24 * (1 + ph); if (x > 0) P.col(x, y, ph < .5 ? R[K - 1] : R[K - 3]); }
+  for (const [x, y] of [[62, 42], [63, 42], [64, 42], [62, 43], [60, 45]]) P.col(x, y, '#fff');
+  return P.canvas();
+}
+/* ---------- flat renderers: the current look ---------- */
+const FLAT = {
+  galaxy(ctx, x, y, s, c) { const r = s * .4, g = ctx.createRadialGradient(x - r * .3, y - r * .3, r * .1, x, y, r); g.addColorStop(0, shadeCss(c, .72)); g.addColorStop(1, shadeCss(c, .42)); ell(ctx, x, y, r, r, g); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * .55, .6, 4.2); ctx.stroke(); },
+  cat(ctx, x, y, s, c) { const r = s * .26; ctx.fillStyle = shadeCss(c, .5); ctx.beginPath(); ctx.moveTo(x - r, y - r * .2); ctx.lineTo(x - r * .9, y - r * 1.5); ctx.lineTo(x - r * .1, y - r * .8); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + r, y - r * .2); ctx.lineTo(x + r * .9, y - r * 1.5); ctx.lineTo(x + r * .1, y - r * .8); ctx.fill(); ell(ctx, x, y, r * 1.1, r, shadeCss(c, .55)); ell(ctx, x - r * .4, y - r * .1, r * .16, r * .22, '#111'); ell(ctx, x + r * .4, y - r * .1, r * .16, r * .22, '#111'); },
+  wall(ctx, x, y, s) { const w = s * .84; rr(ctx, x - w / 2, y - w / 2, w, w, 6); ctx.fillStyle = '#56667a'; ctx.fill(); ctx.strokeStyle = '#2d3846'; ctx.lineWidth = 2; ctx.stroke(); },
+  dust(ctx, x, y, s) { for (let k = 0; k < 26; k++) { const a = hsh(k, 1) * TAU, d = hsh(k, 2) * s * .36; ell(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 2 + hsh(k, 3) * 2, 2 + hsh(k, 3) * 2, 'rgba(214,170,110,.65)'); } },
+  comet(ctx, x, y, s) { const r = s * .2; ctx.fillStyle = 'rgba(160,220,255,.35)'; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x - s * .4, y - r * .2); ctx.lineTo(x, y + r); ctx.fill(); ell(ctx, x, y, r, r, '#bfe9ff'); },
+  asteroid(ctx, x, y, s) { const r = s * .34; ell(ctx, x, y, r, r * .9, '#6b5d52'); ctx.strokeStyle = '#2f2823'; ctx.lineWidth = 2; ctx.stroke(); },
+  barrier(ctx, x, y, s) { ctx.strokeStyle = 'rgba(255,90,90,.85)'; ctx.lineWidth = 4; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(x - s * .45, y); ctx.lineTo(x + s * .45, y); ctx.stroke(); ctx.setLineDash([]); },
+  elevator(ctx, x, y, s) { rr(ctx, x - s * .4, y - s * .45, s * .8, s * .9, 8); ctx.fillStyle = '#2a3350'; ctx.fill(); ctx.strokeStyle = '#7f8fd0'; ctx.lineWidth = 2; ctx.stroke(); FLAT.cat(ctx, x, y - s * .05, s * .8, 'orange'); },
+};
+function floor(ctx, W, H) { ctx.fillStyle = 'rgba(20,20,48,.9)'; rr(ctx, 6, 6, W - 12, H - 12, 12); ctx.fill(); ctx.save(); rr(ctx, 6, 6, W - 12, H - 12, 12); ctx.clip();
+  for (let j = -1; j < 4; j++) for (let i = -1; i < 4; i++) if ((i + j) % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.fillRect(41 + i * 58, 41 + j * 58, 58, 58); } ctx.restore();
+  ctx.strokeStyle = 'rgba(130,130,200,.3)'; ctx.lineWidth = 1.5; rr(ctx, 6, 6, W - 12, H - 12, 12); ctx.stroke(); }
+function flatScene(items) { return (ctx, t, W, H) => { floor(ctx, W, H); for (const it of items) FLAT[it.t](ctx, it.x, it.y, it.s ?? 56, it.c); }; }
+
+/* ---------- painted, lit renderers (SpriteCast-style): per-pixel normals, specular, rim, AO, soft shadows ---------- */
+function hsl2rgb(h, s, l) { h = (((h % 360) + 360) % 360) / 360; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = t => { t = ((t % 1) + 1) % 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < .5) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; }; return [f(h + 1 / 3), f(h), f(h - 1 / 3)]; }
+const LV = (() => { const l = [-.5, -.62, .6], n = Math.hypot(...l); return l.map(v => v / n); })();
+const HV = (() => { const h = [LV[0], LV[1], LV[2] + 1], n = Math.hypot(...h); return h.map(v => v / n); })();
+const css3 = (c, a = 1) => `rgba(${Math.round(clamp(c[0], 0, 1) * 255)},${Math.round(clamp(c[1], 0, 1) * 255)},${Math.round(clamp(c[2], 0, 1) * 255)},${a})`;
+const paintCol = (color, l, sMul = 1, hs = 0) => { const [h, s] = hex2hsl(BASE[color]); return hsl(h + hs, Math.min(1, s * sMul), l); };
+
+/** Soft shadow: tight dark contact core plus a wide penumbra, offset away from the light. */
+function shadowEll(ctx, x, y, rx, ry, o) {
+  if (!o || !o.shadow) return; const L = o.shadow, a = L.a ?? .5; ctx.save(); ctx.translate(x + L.dx, y + L.dy); ctx.scale(rx * (L.stretch ?? 1), ry);
+  let g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.35); g.addColorStop(0, `rgba(0,0,12,${a * .55})`); g.addColorStop(.55, `rgba(0,0,12,${a * .3})`); g.addColorStop(1, 'rgba(0,0,12,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1.35, 0, TAU); ctx.fill();
+  g = ctx.createRadialGradient(0, 0, 0, 0, 0, .8); g.addColorStop(0, `rgba(0,0,10,${a})`); g.addColorStop(.7, `rgba(0,0,10,${a * .6})`); g.addColorStop(1, 'rgba(0,0,10,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, .8, 0, TAU); ctx.fill(); ctx.restore();
+}
+
+/* --- galaxy orb: glossy cabochon on a metal base --- */
+const orbCache = {};
+function bakeOrb(color, rotIdx) {
+  const key = color + rotIdx; if (orbCache[key]) return orbCache[key];
+  const S = 192, cv = mkCanvas(S, S), g = cv.getContext('2d'), im = g.createImageData(S, S), D = im.data, [h, s0] = hex2hsl(BASE[color]), sat = Math.min(1, s0 * 1.05 + .06), rot = rotIdx / 16 * Math.PI;
+  const alb = hsl2rgb(h, sat, .46), deep = hsl2rgb(h + 18, Math.min(1, sat + .1), .22), glow = hsl2rgb(h - 10, 1, .62), lite = hsl2rgb(h + 20, .55, .88), metal = hsl2rgb(h, sat * .35, .3), warm = hsl2rgb(50, .9, .8), cool = hsl2rgb(225, .8, .6);
+  const R = .76, sq = .84, cy = -.14, wy = .17;
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const u = (px + .5) / S * 2 - 1, v = (py + .5) / S * 2 - 1;
+    let out = [0, 0, 0], a = 0, wallC = [0, 0, 0], wallA = 0;
+    // base wall (metal ring), under the dome
+    const wu = u / R, wv = (v - cy - wy) / (R * sq), wd = Math.hypot(wu, wv);
+    if (wd < 1 && v > cy) { const aw = smooth(1, .975, wd), nzw = Math.sqrt(Math.max(0, 1 - wu * wu)), dif = clamp(-wu * LV[0] * .9 + .25 * LV[1] * -1 + nzw * LV[2], 0, 1);
+      let ao = smooth(.9, 1.12, Math.hypot(u / R, (v - cy) / (R * sq))) ; ao = .45 + .55 * ao;
+      const band = Math.sin(wv * 9) * .04, spec = Math.pow(clamp(nzw * HV[2] - wu * HV[0], 0, 1), 18) * .5;
+      out = metal.map((c, k) => c * (.35 + .95 * dif + band) * ao + spec * .6 + (wd > .93 ? .13 * dif : 0) + deep[k] * .1); wallC = out; a = wallA = aw; }
+    const du = u / R, dv = (v - cy) / (R * sq), dd = Math.hypot(du, dv);
+    if (dd < 1) {
+      const ad = smooth(1, .985, dd), nz = Math.sqrt(1 - dd * dd), nx = du * .92, ny = dv * .92, nl = Math.hypot(nx, ny, nz), Nx = nx / nl, Ny = ny / nl, Nz = nz / nl;
+      const dif = clamp(Nx * LV[0] + Ny * LV[1] + Nz * LV[2], 0, 1), nh = clamp(Nx * HV[0] + Ny * HV[1] + Nz * HV[2], 0, 1);
+      const ang = Math.atan2(dv, du), arms = smooth(.35, .95, Math.sin(2 * (ang - dd * 3.6 + rot))), lanes = smooth(.4, .95, Math.sin(2 * (ang - dd * 3.6 + rot) + 2.4));
+      const sparkle = hsh(px, py, 3) > .9972 ? 1 : 0, core = Math.pow(clamp(1 - dd / .42, 0, 1), 2), fres = Math.pow(1 - Nz, 2.6);
+      const ao = 1 - .35 * smooth(.35, 1, dv * .5 + .5) * .6;
+      out = [0, 1, 2].map(k => {
+        let c = alb[k] * (.26 + .95 * dif) * ao;
+        c += deep[k] * .35 * (1 - dif) * (1 - dd * .3);                    // cool, saturated shadows
+        c += glow[k] * .32 * Math.pow(1 - dd, 1.6);                         // subsurface glow
+        c += lite[k] * (arms * .36 * (1 - dd * .35) - lanes * .06);          // emissive spiral arms
+        c += glow[k] * core * .5 + core * .35;                              // bright core
+        c += Math.pow(nh, 55) * .95 + Math.pow(nh, 9) * .14;                // specular: tight plus broad
+        c += fres * (k === 2 ? cool[2] * .4 : warm[k] * .38) * (dif * .8 + .25);   // rim, warm lit side and cool far side
+        c += sparkle * .9; return c; });
+      // blend dome over wall
+      out = out.map((c, k) => c * ad + wallC[k] * wallA * (1 - ad)); a = ad + wallA * (1 - ad);
+    }
+    D[(py * S + px) * 4] = clamp(out[0], 0, 1) * 255; D[(py * S + px) * 4 + 1] = clamp(out[1], 0, 1) * 255; D[(py * S + px) * 4 + 2] = clamp(out[2], 0, 1) * 255; D[(py * S + px) * 4 + 3] = clamp(a, 0, 1) * 255;
+  }
+  g.putImageData(im, 0, 0); return orbCache[key] = cv;
+}
+function pGalaxy(ctx, x, y, s, color, o = {}, t = 0) {
+  const r = s * .5; shadowEll(ctx, x, y + r * .62, r * .86, r * .26, o);
+  const rot = Math.floor(((t * .35) % 1) * 16) % 16; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bakeOrb(color, rot), x - s * .62, y - s * .62, s * 1.24, s * 1.24);
+}
+
+/* --- cat: layered vector painting with fur, glossy eyes and rim light --- */
+const IRISC = { orange: ['#6fd36a', '#1d7a3a'], blue: ['#ffd25a', '#b8731a'], pink: ['#6fd8ff', '#1d6aa8'], yellow: ['#6fd36a', '#1d7a3a'], cyan: ['#ffb84d', '#a85a12'], green: ['#ffd25a', '#b8731a'], purple: ['#ffd25a', '#b8731a'], white: ['#7ad8ff', '#2060a8'], red: ['#ffd25a', '#b8731a'], black: ['#ffd25a', '#b8731a'], gold: ['#6fd36a', '#1d7a3a'] };
+function pCat(ctx, x, y, s, color, o = {}, t = 0) {
+  const k = s / 140, sq = o.squash ?? 1, sx = o.sx ?? 1, lookX = (o.lookX ?? 0), lookY = (o.lookY ?? 0), blink = (o.blink ?? (Math.sin(t * 1.3) > .96));
+  const base = paintCol(color, .56, 1.0), dark = paintCol(color, .34, 1.1, -8), mid = paintCol(color, .46, 1.05, -4), lite = paintCol(color, .76, .9, 8), pale = paintCol(color, .88, .55, 10);
+  ctx.save(); ctx.translate(x, y); ctx.scale(sx * k, sq * k);
+  if (o.shadow && !o.noShadowScale) { const sh = { ...o.shadow, dx: o.shadow.dx / k, dy: o.shadow.dy / k }; shadowEll(ctx, 0, 66, 46, 11, { shadow: sh }); }
+  // tail
+  const sw = Math.sin(t * 3) * 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(26, 52); ctx.bezierCurveTo(62, 56, 70, 20 + sw, 52, 4 + sw); ctx.strokeStyle = dark; ctx.lineWidth = 17; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(26, 52); ctx.bezierCurveTo(62, 56, 70, 20 + sw, 52, 4 + sw); ctx.strokeStyle = base; ctx.lineWidth = 12; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(30, 49); ctx.bezierCurveTo(60, 52, 66, 22 + sw, 51, 7 + sw); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 3; ctx.stroke();
+  for (let q = 0; q < 3; q++) { const f = .45 + q * .17; const px = lerp(60, 55, f), py = lerp(42, 10 + sw, f); ctx.beginPath(); ctx.moveTo(px - 7, py); ctx.lineTo(px + 7, py - 2); ctx.strokeStyle = dark; ctx.lineWidth = 3.2; ctx.stroke(); }
+  // body
+  let g = ctx.createRadialGradient(-12, 20, 6, 0, 42, 52); g.addColorStop(0, lite); g.addColorStop(.5, base); g.addColorStop(1, dark);
+  ctx.beginPath(); ctx.ellipse(0, 38, 35, 32, 0, 0, TAU); ctx.fillStyle = g; ctx.fill();
+  g = ctx.createRadialGradient(0, 50, 2, 0, 50, 24); g.addColorStop(0, pale); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.beginPath(); ctx.ellipse(0, 50, 21, 21, 0, 0, TAU); ctx.fillStyle = g; ctx.fill();
+  for (const px of [-16, 16]) { g = ctx.createRadialGradient(px - 3, 60, 1, px, 64, 13); g.addColorStop(0, pale); g.addColorStop(1, mid); ctx.beginPath(); ctx.ellipse(px, 64, 12.5, 8.5, 0, 0, TAU); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = dark; ctx.lineWidth = 1.2; for (const tx of [-3.5, 3.5]) { ctx.beginPath(); ctx.moveTo(px + tx, 63); ctx.lineTo(px + tx, 69); ctx.stroke(); } }
+  // ears (behind head)
+  for (const sg of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(sg * 50, -26); ctx.quadraticCurveTo(sg * 62, -72, sg * 44, -92); ctx.quadraticCurveTo(sg * 24, -82, sg * 12, -60); ctx.closePath();
+    g = ctx.createLinearGradient(sg * 50, -92, sg * 20, -30); g.addColorStop(0, sg < 0 ? lite : base); g.addColorStop(1, dark); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(sg * 44, -32); ctx.quadraticCurveTo(sg * 53, -66, sg * 43, -80); ctx.quadraticCurveTo(sg * 28, -72, sg * 19, -56); ctx.closePath();
+    g = ctx.createLinearGradient(0, -80, 0, -34); g.addColorStop(0, '#ffc2d4'); g.addColorStop(1, '#e8789c'); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2; for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.moveTo(sg * (36 + q * 3), -40 - q * 7); ctx.lineTo(sg * (30 + q * 3.2), -46 - q * 8); ctx.stroke(); }
+  }
+  // head
+  const headPath = () => { ctx.beginPath(); ctx.ellipse(0, -16, 55, 45, 0, 0, TAU); ctx.moveTo(60, 2); ctx.ellipse(46, 2, 15, 12, 0, 0, TAU); ctx.moveTo(-31, 2); ctx.ellipse(-46, 2, 15, 12, 0, 0, TAU); };
+  g = ctx.createRadialGradient(-22, -44, 6, -4, -16, 96); g.addColorStop(0, lite); g.addColorStop(.45, base); g.addColorStop(1, dark); headPath(); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); headPath(); ctx.clip();
+  for (let i = 0; i < 170; i++) { const a = hsh(i, 7) * TAU, r = Math.sqrt(hsh(i, 8)) * 1.02, px = Math.cos(a) * r * 58, py = -16 + Math.sin(a) * r * 48, lit = (-px * .5 - py * .6) > 8, len = 5 + hsh(i, 9) * 6, dx = Math.cos(a) * len * .8, dy = Math.sin(a) * len * .8;
+    ctx.strokeStyle = lit ? 'rgba(255,255,255,.16)' : 'rgba(10,0,30,.17)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(px + dx * .5 + 1.5, py + dy * .5, px + dx, py + dy); ctx.stroke(); }
+  // brow stripes
+  ctx.fillStyle = dark; for (const [bx, w] of [[-9, 3.2], [0, 3.6], [9, 3.2]]) { ctx.beginPath(); ctx.moveTo(bx - w, -58); ctx.quadraticCurveTo(bx, -40, bx + w * .3, -39); ctx.quadraticCurveTo(bx + w, -48, bx + w, -58); ctx.closePath(); ctx.globalAlpha = .55; ctx.fill(); ctx.globalAlpha = 1; }
+  // muzzle and blush
+  g = ctx.createRadialGradient(0, 4, 2, 0, 6, 26); g.addColorStop(0, pale); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.beginPath(); ctx.ellipse(0, 7, 24, 17, 0, 0, TAU); ctx.fillStyle = g; ctx.fill();
+  for (const sg of [-1, 1]) { g = ctx.createRadialGradient(sg * 38, 8, 1, sg * 38, 8, 14); g.addColorStop(0, 'rgba(255,110,150,.4)'); g.addColorStop(1, 'rgba(255,110,150,0)'); ctx.beginPath(); ctx.ellipse(sg * 38, 8, 15, 9, 0, 0, TAU); ctx.fillStyle = g; ctx.fill(); }
+  ctx.restore();
+  // eyes
+  const [i1, i2] = IRISC[color] || IRISC.yellow, ex = [-24, 24], ey = -13;
+  for (const cx of ex) {
+    if (blink) { ctx.beginPath(); ctx.moveTo(cx - 11, ey + 2); ctx.quadraticCurveTo(cx, ey + 9, cx + 11, ey + 2); ctx.strokeStyle = '#1b1230'; ctx.lineWidth = 3; ctx.stroke(); continue; }
+    ctx.beginPath(); ctx.ellipse(cx, ey, 13, 16, 0, 0, TAU); ctx.fillStyle = '#1b1230'; ctx.fill();
+    const ix = cx + lookX * 3.5, iy = ey + 2 + lookY * 3; g = ctx.createLinearGradient(0, iy - 12, 0, iy + 13); g.addColorStop(0, i2); g.addColorStop(1, i1);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx, ey, 12.5, 15.5, 0, 0, TAU); ctx.clip(); ctx.beginPath(); ctx.ellipse(ix, iy, 10.5, 13.5, 0, 0, TAU); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(ix, iy, 4.2, 10, 0, 0, TAU); ctx.fillStyle = '#12091f'; ctx.fill();
+    g = ctx.createRadialGradient(ix, iy + 9, 1, ix, iy + 9, 9); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(ix - 12, iy - 4, 24, 20); ctx.restore();
+    ctx.beginPath(); ctx.arc(ix - 4.5, iy - 7, 4.6, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill(); ctx.beginPath(); ctx.arc(ix + 5, iy + 6, 2.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, ey, 13, 16, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.strokeStyle = '#120a22'; ctx.lineWidth = 3.4; ctx.stroke();
+  }
+  // nose, mouth, whiskers
+  g = ctx.createLinearGradient(0, -4, 0, 7); g.addColorStop(0, '#ffb3c8'); g.addColorStop(1, '#e0587f'); ctx.beginPath(); ctx.moveTo(-7, -2); ctx.quadraticCurveTo(0, -6, 7, -2); ctx.quadraticCurveTo(4, 5, 0, 7); ctx.quadraticCurveTo(-4, 5, -7, -2); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-2, -2.5, 2.8, 1.4, -.2, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill();
+  ctx.strokeStyle = '#4b2740'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 7); ctx.lineTo(0, 12); ctx.moveTo(-10, 13); ctx.quadraticCurveTo(-4, 17, 0, 12); ctx.quadraticCurveTo(4, 17, 10, 13); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.3; for (const sg of [-1, 1]) for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.moveTo(sg * 22, 7 + q * 4.5); ctx.quadraticCurveTo(sg * 44, 0 + q * 8, sg * 70, -5 + q * 12 + (q === 1 ? 2 : 0)); ctx.stroke(); }
+  // rim light on the lit edge
+  ctx.beginPath(); ctx.ellipse(0, -16, 54, 44, 0, Math.PI * 1.02, Math.PI * 1.5); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+}
+
+/* --- stone wall block: bevelled bricks from a height field --- */
+const wallCache = {};
+function bakeWall() {
+  if (wallCache.w) return wallCache.w; const S = 192, cv = mkCanvas(S, S), g = cv.getContext('2d'), im = g.createImageData(S, S), D = im.data;
+  const sdBox = (u, v, hx, hy, r) => { const qx = Math.abs(u) - hx + r, qy = Math.abs(v) - hy + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
+  const front = (u, v) => { const row = Math.floor((v + .2) / .28), off = row % 2 ? .29 : 0, bx = (u + .9 + off) % .58, by = (v + .2) % .28, bi = Math.floor((u + .9 + off) / .58);
+    const e = Math.min(bx, .58 - bx, by, .28 - by); let h = smooth(.02, .075, e); h *= .85 + .15 * hsh(row, bi, 2); return h + (fbm(u * 16, v * 16, 3) - .5) * .09; };
+  const top = (u, v) => .6 + (fbm(u * 14, v * 14, 6) - .5) * .12 + smooth(.0, .06, Math.min(.88 - Math.abs(u), v + .64)) * .15;
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const u = (px + .5) / S * 2 - 1, v = (py + .5) / S * 2 - 1, sd = sdBox(u, v - .02, .9, .66, .09); if (sd > .01) continue;
+    const isTop = v < -.2, hf = isTop ? top : front, e = .01, hx = hf(u + e, v) - hf(u - e, v), hy = hf(u, v + e) - hf(u, v - e), base = isTop ? [0, -.8, .6] : [0, .32, .95], k = 3.2;
+    let nx = base[0] - hx * k, ny = base[1] - hy * k, nz = base[2], nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    const dif = clamp(nx * LV[0] + ny * LV[1] + nz * LV[2], 0, 1), h0 = hf(u, v), row = Math.floor((v + .2) / .28), bi = Math.floor((u + .9 + (row % 2 ? .29 : 0)) / .58);
+    const tint = isTop ? 0 : (hsh(row, bi, 5) - .5) * .09, alb = hsl2rgb(212 + (hsh(row, bi, 6) - .5) * 14, .2, (isTop ? .4 : .44) + tint + (fbm(u * 9, v * 9, 1) - .5) * .1);
+    const ao = isTop ? 1 : .42 + .58 * smooth(.05, .75, h0), spec = Math.pow(clamp(nx * HV[0] + ny * HV[1] + nz * HV[2], 0, 1), 28) * .22;
+    const crease = Math.abs(v + .2) < .016 ? .35 : 0, edge = smooth(.0, -.03, sd);
+    let c = alb.map((q, i) => q * (.3 + 1.0 * dif) * ao + spec * ao + crease + (i === 2 ? .04 : 0));
+    const i4 = (py * S + px) * 4; D[i4] = clamp(c[0], 0, 1) * 255; D[i4 + 1] = clamp(c[1], 0, 1) * 255; D[i4 + 2] = clamp(c[2], 0, 1) * 255; D[i4 + 3] = (sd < -.01 ? 1 : smooth(.01, -.01, sd)) * 255 * (edge < 2 ? 1 : 1);
+  }
+  g.putImageData(im, 0, 0); return wallCache.w = cv;
+}
+function pWall(ctx, x, y, s, o = {}) { const r = s * .56; shadowEll(ctx, x, y + r * .7, r * 1.0, r * .3, o); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bakeWall(), x - s * .62, y - s * .62, s * 1.24, s * 1.24); }
+
+/* --- rock: height-field asteroid with craters, cavity darkening and cool rim --- */
+const rockCache = {};
+function bakeRock(seed) {
+  if (rockCache[seed]) return rockCache[seed]; const S = 192, cv = mkCanvas(S, S), g = cv.getContext('2d'), im = g.createImageData(S, S), D = im.data;
+  const craters = [[-.3, .22, .3], [.36, -.24, .22], [.08, .52, .15], [-.12, -.4, .13], [.5, .3, .1]];
+  const H = (u, v) => { let h = 0; for (const [cx, cy, cr] of craters) { const q = Math.hypot(u - cx, v - cy) / cr; if (q < 1.35) h += -.2 * (1 - smooth(0, 1, q)) + .08 * Math.exp(-(((q - 1.06) / .13) ** 2)); }
+    return Math.sqrt(Math.max(0, 1 - (u * u + v * v) * .9)) * .85 + (fbm(u * 4.2 + seed, v * 4.2, 1) - .5) * .28 + (fbm(u * 14, v * 14, 4) - .5) * .05 + h; };
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const u = (px + .5) / S * 2 - 1, v = (py + .5) / S * 2 - 1, a = Math.atan2(v, u), r = .8 + .13 * (vnoise(Math.cos(a) * 1.7 + seed, Math.sin(a) * 1.7, 1) - .5) * 2, d = Math.hypot(u, v) / r; if (d > 1) continue;
+    const e = .012, hx = H(u + e, v) - H(u - e, v), hy = H(u, v + e) - H(u, v - e); let nx = -hx * 2.6 * 2.6 + 0, ny = -hy * 2.6 * 2.6, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    const dif = clamp(nx * LV[0] + ny * LV[1] + nz * LV[2], 0, 1), cav = clamp(.78 + (H(u, v) - (H(u + .1, v) + H(u - .1, v) + H(u, v + .1) + H(u, v - .1)) / 4) * 6, .42, 1.05);
+    const alb = hsl2rgb(26 + (fbm(u * 6, v * 6, 8) - .5) * 24, .16 + .06 * fbm(u * 5, v * 5, 2), .36 + (fbm(u * 8, v * 8, 3) - .5) * .16), fres = Math.pow(1 - clamp(nz, 0, 1), 3);
+    const c = alb.map((q, i) => q * (.2 + 1.05 * dif) * cav + (i === 2 ? fres * .22 : fres * .07) + Math.pow(clamp(nx * HV[0] + ny * HV[1] + nz * HV[2], 0, 1), 30) * .1);
+    const i4 = (py * S + px) * 4; D[i4] = clamp(c[0], 0, 1) * 255; D[i4 + 1] = clamp(c[1], 0, 1) * 255; D[i4 + 2] = clamp(c[2], 0, 1) * 255; D[i4 + 3] = smooth(1, .975, d) * 255;
+  }
+  g.putImageData(im, 0, 0); return rockCache[seed] = cv;
+}
+function pAsteroid(ctx, x, y, s, o = {}) { const r = s * .42; shadowEll(ctx, x, y + r * .8, r * .95, r * .28, o); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bakeRock(3), x - s * .56, y - s * .56, s * 1.12, s * 1.12); }
+
+/* --- floor: glossy dark glass tiles --- */
+function floorPro(ctx, W, H) {
+  let g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#191a45'); g.addColorStop(1, '#0f1330'); rr(ctx, 6, 6, W - 12, H - 12, 14); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); rr(ctx, 6, 6, W - 12, H - 12, 14); ctx.clip();
+  for (let j = -1; j < 4; j++) for (let i = -1; i < 4; i++) { const x = 41 + i * 58 + 2, y = 41 + j * 58 + 2; rr(ctx, x, y, 54, 54, 7); g = ctx.createLinearGradient(x, y, x, y + 54); g.addColorStop(0, 'rgba(120,130,255,.11)'); g.addColorStop(1, 'rgba(60,60,160,.05)'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(180,190,255,.10)'; ctx.lineWidth = 1; ctx.stroke(); }
+  g = ctx.createLinearGradient(0, 0, W, H * .5); g.addColorStop(0, 'rgba(255,255,255,.07)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.restore(); ctx.strokeStyle = 'rgba(150,150,230,.4)'; ctx.lineWidth = 1.5; rr(ctx, 6, 6, W - 12, H - 12, 14); ctx.stroke();
+}
+
+/* ---------- the 20 ideas ---------- */
+const CARDS = [];
+const add = c => CARDS.push(c);
+const W1 = 200, H1 = 200;
+const cellXY = (i, j, C = 58, o = 12) => [o + (i + .5) * C, o + (j + .5) * C];
+const SLOT = (i, j) => cellXY(i, j, 58, 31);
+
+/* ===== SpriteCast ===== */
+add({ skill: 'sc', n: 1, title: 'One camera for everything', effort: 'med',
+  tech: 'SpriteCast draws props and characters at your game\'s exact camera angle (30 degrees down by default), so objects made at different times stand on one floor.',
+  apply: 'Give galaxies visible thickness and a tilted face, cats a 3/4 body, and walls a front face plus a top. The board stays a flat grid, only the art leans.',
+  cost: 'Painted sprites, about 6 pieces', now: [{ t: 'galaxy', x: 70, y: 70, c: 'blue' }, { t: 'galaxy', x: 128, y: 128, c: 'pink' }, { t: 'cat', x: 128, y: 70, c: 'yellow' }, { t: 'wall', x: 70, y: 128 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const o = { tilt: .78, thick: 9, shadow: { dx: 3, dy: 3, blur: 3 } };
+    const [a, b] = SLOT(0, 0), [c, d] = SLOT(1, 1), [e, f] = SLOT(1, 0), [g, h] = SLOT(0, 1);
+    pWall(ctx, g + 10, h + 12, 56, { ...o, thick: 9 }); pGalaxy(ctx, a + 10, b + 8, 56, 'blue', o, t); pGalaxy(ctx, c + 10, d + 8, 56, 'pink', o, t + 1); pCat(ctx, e + 10, f + 8, 56, 'yellow', { shadow: o.shadow }, t); } });
+
+add({ skill: 'sc', n: 2, title: 'One lamp, one shadow direction', effort: 'low',
+  tech: 'SpriteCast bakes real shadows from the 3D guide: the sun, a grey day, or a lamp you drag, with every prop lit by the same light.',
+  apply: 'Cast a soft contact shadow under every piece from a single light. The light can drift slowly, or follow the finger while dragging so the piece "lifts".',
+  cost: 'Pure canvas, no assets', now: [{ t: 'galaxy', x: 70, y: 70, c: 'cyan' }, { t: 'cat', x: 128, y: 70, c: 'pink' }, { t: 'asteroid', x: 70, y: 128 }, { t: 'wall', x: 128, y: 128 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const ang = t * .8, lx = Math.cos(ang), ly = Math.sin(ang) * .6, sh = { dx: -lx * 9, dy: Math.abs(ly) * 4 + 5 - ly * 5, blur: 3, stretch: 1.1 };
+    const [a, b] = SLOT(0, 0), [c, d] = SLOT(1, 0), [e, f] = SLOT(0, 1), [g, h] = SLOT(1, 1);
+    pGalaxy(ctx, a + 10, b + 6, 56, 'cyan', { tilt: .9, shadow: sh }, t); pCat(ctx, c + 10, d + 8, 56, 'pink', { shadow: sh }, t); pAsteroid(ctx, e + 10, f + 8, 56, { shadow: sh }); pWall(ctx, g + 10, h + 10, 56, { shadow: sh, thick: 6 });
+    ctx.fillStyle = '#ffe9a0'; ctx.shadowColor = '#ffd75a'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(W - 24 + lx * 6, 22 + ly * 4, 6, 0, TAU); ctx.fill(); ctx.shadowBlur = 0; } });
+
+add({ skill: 'sc', n: 3, title: 'Cats that turn to look (8 facings)', effort: 'med',
+  tech: 'SpriteCast renders characters in 8 facings from a 3D mannequin, so a turn is a real turn and not a mirrored flip.',
+  apply: 'Each cat snaps its head toward the nearest galaxy of its own color, in 8 steps. It makes the match you are aiming for visible before you drop the galaxy.',
+  cost: '8 head poses per cat, or procedural', now: [{ t: 'cat', x: 100, y: 100, c: 'orange', s: 70 }, { t: 'galaxy', x: 150, y: 50, c: 'orange', s: 50 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const gx = 100 + Math.cos(t * .9) * 62, gy = 100 + Math.sin(t * .9) * 62; const ang = Math.round(Math.atan2(gy - 100, gx - 100) / (TAU / 8)) * (TAU / 8);
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; for (let k = 0; k < 8; k++) { const a = k * TAU / 8; ctx.beginPath(); ctx.moveTo(100 + Math.cos(a) * 30, 100 + Math.sin(a) * 30); ctx.lineTo(100 + Math.cos(a) * 40, 100 + Math.sin(a) * 40); ctx.stroke(); }
+    ctx.strokeStyle = '#ffd75a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(100, 100, 36, ang - .2, ang + .2); ctx.stroke(); ctx.lineWidth = 1;
+    pGalaxy(ctx, gx, gy, 48, 'orange', { tilt: .85, shadow: { dx: 2, dy: 3 } }, t); pCat(ctx, 100, 96, 66, 'orange', { lookX: Math.cos(ang), lookY: Math.sin(ang), shadow: { dx: 2, dy: 3 } }, t); } });
+
+add({ skill: 'sc', n: 4, title: 'An action clip for absorbing', effort: 'med',
+  tech: 'SpriteCast ships 86 free moves (run, jump, roll, wave...) and can stitch moves together with no pop between them.',
+  apply: 'Replace the fade-and-shrink with a short clip: a crouch, a leap in an arc into the galaxy, then a swirl-in. The galaxy squashes on landing.',
+  cost: '5 to 8 frames per cat', now: [{ t: 'cat', x: 62, y: 130, c: 'blue', s: 56 }, { t: 'galaxy', x: 142, y: 130, c: 'blue', s: 56 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const T = (t % 3.2) / 3.2, gx = 142, gy = 120, sx = 58, sy = 120; let x = sx, y = sy, sq = 1, sxs = 1, sc = 1;
+    if (T < .25) { sq = 1 - Math.sin(T / .25 * Math.PI) * .22; sxs = 1 + Math.sin(T / .25 * Math.PI) * .12; }
+    else if (T < .6) { const q = (T - .25) / .35; x = lerp(sx, gx, q); y = lerp(sy, gy, q) - Math.sin(q * Math.PI) * 52; sq = 1.12 - q * .12; }
+    else if (T < .85) { const q = (T - .6) / .25; x = gx; y = gy - 6 * (1 - q); sc = 1 - q; sq = 1 - q * .2; }
+    else { sc = 0; }
+    const land = T > .58 && T < .72 ? Math.sin((T - .58) / .14 * Math.PI) * .12 : 0;
+    pGalaxy(ctx, gx, gy + 6, 60 * (1 - land * .5), 'blue', { tilt: .8 - land, thick: 8, shadow: { dx: 3, dy: 3 } }, t * 2);
+    if (sc > 0) { ctx.save(); ctx.translate(x, y); ctx.rotate(T > .6 ? (T - .6) * 14 : 0); ctx.scale(sc, sc); pCat(ctx, 0, 0, 56, 'blue', { squash: sq, sx: sxs, shadow: T < .3 || T > .6 ? { dx: 2, dy: 3 } : null, noShadowScale: T >= .3 && T <= .6, blink: false }, t); ctx.restore(); }
+    if (T >= .6 && T < .9) { const q = (T - .6) / .3; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + q * 4; ctx.fillStyle = `rgba(150,210,255,${1 - q})`; ctx.fillRect(gx + Math.cos(a) * (6 + q * 34), gy + Math.sin(a) * (4 + q * 22) - 4, 3, 3); } } } });
+
+add({ skill: 'sc', n: 5, title: 'A nebula floor with reflective pools', effort: 'low',
+  tech: 'SpriteCast\'s ground tool makes the surface under everything (a meadow, a path, puddles) so props stand on something instead of on nothing.',
+  apply: 'Replace the plain dark panel with a faint nebula, grid seams as dust lanes, and a few reflective pools that mirror the pieces above them.',
+  cost: 'One 256 px tile, tiled', now: [{ t: 'galaxy', x: 70, y: 70, c: 'purple' }, { t: 'cat', x: 128, y: 128, c: 'cyan' }],
+  idea(ctx, t, W, H) { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#1b1750'); g.addColorStop(.5, '#2b1a55'); g.addColorStop(1, '#13264d'); rr(ctx, 6, 6, W - 12, H - 12, 12); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); rr(ctx, 6, 6, W - 12, H - 12, 12); ctx.clip();
+    for (let k = 0; k < 5; k++) { const x = hsh(k, 5) * W, y = hsh(k, 6) * H, r = 50 + hsh(k, 7) * 40; const rg = ctx.createRadialGradient(x + Math.sin(t * .2 + k) * 6, y, 0, x, y, r); rg.addColorStop(0, `hsla(${260 + k * 22},70%,60%,.28)`); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H); }
+    for (let k = 0; k < 40; k++) { const tw = .4 + .6 * Math.abs(Math.sin(t * 1.2 + k)); ctx.fillStyle = `rgba(255,255,255,${.5 * tw})`; ctx.fillRect(hsh(k, 8) * W, hsh(k, 9) * H, 1.5, 1.5); }
+    ctx.strokeStyle = 'rgba(190,170,255,.14)'; ctx.lineWidth = 2; for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(12 + k * 58, 12); ctx.lineTo(12 + k * 58, H - 12); ctx.moveTo(12, 12 + k * 58); ctx.lineTo(W - 12, 12 + k * 58); ctx.stroke(); }
+    const pools = [[70, 128, 36], [138, 70, 30]]; for (const [px, py, pr] of pools) { ell(ctx, px, py + 14, pr, pr * .5, 'rgba(120,200,255,.16)'); ctx.strokeStyle = 'rgba(190,230,255,.35)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    ctx.save(); ctx.beginPath(); ctx.ellipse(138, 84, 30, 15, 0, 0, TAU); ctx.clip(); ctx.globalAlpha = .38; ctx.translate(0, 168); ctx.scale(1, -1); pGalaxy(ctx, 138, 70, 56, 'purple', { tilt: .85 }, t); ctx.restore();
+    ctx.restore(); pGalaxy(ctx, 138, 66, 56, 'purple', { tilt: .85, thick: 7, shadow: { dx: 2, dy: 4 } }, t); pCat(ctx, 70, 120, 56, 'cyan', { shadow: { dx: 2, dy: 3 } }, t); } });
+
+add({ skill: 'sc', n: 6, title: 'Props at real scale: block walls and rock', effort: 'med',
+  tech: 'SpriteCast builds props from blocks at real size, so a wall, a rock and a lamp made months apart still line up on one floor.',
+  apply: 'Walls become chunky stone blocks with a lit top edge, asteroids get a heavier silhouette, and every one uses the same light direction.',
+  cost: '3 props, a few cents each at API rates', now: [{ t: 'wall', x: 62, y: 70 }, { t: 'asteroid', x: 138, y: 70 }, { t: 'wall', x: 100, y: 138 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const sh = { dx: 5, dy: 4, blur: 3 }; pWall(ctx, 62, 66, 60, { shadow: sh, thick: 12 }); pAsteroid(ctx, 138, 70, 62, { shadow: sh }); pWall(ctx, 100, 134, 60, { shadow: sh, thick: 12 }); } });
+
+add({ skill: 'sc', n: 7, title: 'Wind through the dust and comet tails', effort: 'low',
+  tech: 'SpriteCast animates wind in foliage bough by bough, with the sway growing toward the tips.',
+  apply: 'Cosmic dust clouds drift as separate puffs with their own phase, and a frozen comet\'s tail is several strands that whip more at the end than near the head.',
+  cost: 'Pure canvas, no assets', now: [{ t: 'dust', x: 70, y: 70 }, { t: 'comet', x: 128, y: 128 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); for (let k = 0; k < 16; k++) { const a = hsh(k, 1) * TAU, d = 8 + hsh(k, 2) * 26, r = 9 + hsh(k, 3) * 10; const x = 66 + Math.cos(a) * d + Math.sin(t * .9 + k) * 4, y = 66 + Math.sin(a) * d * .8 + Math.cos(t * .7 + k * 2) * 3;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(230,190,130,.5)'); g.addColorStop(1, 'rgba(230,190,130,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    const hx = 150, hy = 134; for (let s = 0; s < 5; s++) { ctx.beginPath(); ctx.moveTo(hx, hy + (s - 2) * 3); for (let k = 1; k <= 10; k++) { const q = k / 10; ctx.lineTo(hx - q * 74, hy + (s - 2) * 3 * (1 + q * 1.4) + Math.sin(t * 3 + s + q * 5) * q * q * 12); }
+      ctx.strokeStyle = `rgba(${150 + s * 10},${220},255,${.5 - s * .05})`; ctx.lineWidth = 3 - s * .3; ctx.lineCap = 'round'; ctx.stroke(); }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const bl = ctx.createRadialGradient(hx, hy, 4, hx, hy, 34); bl.addColorStop(0, 'rgba(140,210,255,.5)'); bl.addColorStop(1, 'rgba(140,210,255,0)'); ctx.fillStyle = bl; ctx.fillRect(hx - 36, hy - 36, 72, 72); ctx.restore(); const cg = ctx.createRadialGradient(hx - 5, hy - 5, 1, hx, hy, 15); cg.addColorStop(0, '#fff'); cg.addColorStop(.35, '#bfe9ff'); cg.addColorStop(1, '#3f86b8'); ell(ctx, hx, hy, 14, 14, cg); ell(ctx, hx - 5, hy - 6, 4, 2.4, 'rgba(255,255,255,.9)'); } });
+
+add({ skill: 'sc', n: 8, title: 'Elemental burst per cat color', effort: 'med',
+  tech: 'SpriteCast fits a pack of 253 CC0 pixel effects (fire, ice, lightning, holy) to your sprites, each frame placed on the right beat.',
+  apply: 'Collecting a cat plays a burst keyed to its color: ice for blue, fire for red, lightning for yellow, holy light for pink. It makes 100 identical absorbs feel different.',
+  cost: 'Pure canvas here; real pack is CC0', now: [{ t: 'cat', x: 70, y: 70, c: 'blue', s: 50 }, { t: 'cat', x: 128, y: 70, c: 'red', s: 50 }, { t: 'cat', x: 70, y: 128, c: 'yellow', s: 50 }, { t: 'cat', x: 128, y: 128, c: 'pink', s: 50 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const q = (t % 2) / 2, spots = [[70, 70, 'blue'], [128, 70, 'red'], [70, 128, 'yellow'], [128, 128, 'pink']];
+    spots.forEach(([x, y, c], i) => { pGalaxy(ctx, x, y + 4, 40, c, { tilt: .85 }, t); const p = q; ctx.save(); ctx.translate(x, y);
+      if (i === 0) for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, d = 6 + p * 26; ctx.fillStyle = `rgba(200,240,255,${1 - p})`; ctx.save(); ctx.translate(Math.cos(a) * d, Math.sin(a) * d); ctx.rotate(a); ctx.fillRect(-1.5, -5 * (1 - p * .4), 3, 10 * (1 - p * .4)); ctx.restore(); }
+      if (i === 1) for (let k = 0; k < 9; k++) { const ph = (p + k / 9) % 1; ctx.fillStyle = `rgba(255,${120 + ph * 120},40,${1 - ph})`; ell(ctx, Math.sin(k * 2.3) * 11, 4 - ph * 34, 4 * (1 - ph) + 1, 6 * (1 - ph) + 1, ctx.fillStyle); }
+      if (i === 2) { ctx.strokeStyle = `rgba(255,240,120,${1 - p})`; ctx.lineWidth = 2.5; for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .4; ctx.beginPath(); let px = 0, py = 0; ctx.moveTo(0, 0); for (let s = 1; s <= 5; s++) { px += Math.cos(a) * 6 + (hsh(k, s, Math.floor(t * 12)) - .5) * 8; py += Math.sin(a) * 6 + (hsh(s, k, Math.floor(t * 12)) - .5) * 8; ctx.lineTo(px * (.4 + p), py * (.4 + p)); } ctx.stroke(); } }
+      if (i === 3) { ctx.strokeStyle = `rgba(255,220,240,${1 - p})`; ctx.lineWidth = 2; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (8 + p * 6), Math.sin(a) * (8 + p * 6)); ctx.lineTo(Math.cos(a) * (14 + p * 22), Math.sin(a) * (14 + p * 22)); ctx.stroke(); } ctx.fillStyle = `rgba(255,255,255,${.8 * (1 - p)})`; ctx.beginPath(); ctx.arc(0, 0, 9 * (1 - p) + 2, 0, TAU); ctx.fill(); }
+      ctx.restore(); }); } });
+
+add({ skill: 'sc', n: 9, title: 'Translucent things: ghost cats and glass fields', effort: 'low',
+  tech: 'SpriteCast has a translucent mode for see-through subjects, such as a ghost\'s tail or a flame\'s tips.',
+  apply: 'Hidden cats (the veiled ones) become wavering ghosts that solidify when a matching galaxy is adjacent. Barriers become glass panes with a moving sheen and a visible edge.',
+  cost: 'Pure canvas, no assets', now: [{ t: 'cat', x: 70, y: 70, c: 'white', s: 56 }, { t: 'barrier', x: 128, y: 128 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const solid = (Math.sin(t * 1.1) + 1) / 2, x = 66, y = 72;
+    ctx.save(); ctx.globalAlpha = .28 + solid * .62; const gg = ctx.createLinearGradient(0, y - 22, 0, y + 30); gg.addColorStop(0, 'rgba(235,240,255,.95)'); gg.addColorStop(1, 'rgba(235,240,255,.05)');
+    ctx.beginPath(); ctx.arc(x, y - 4, 22, Math.PI, 0); ctx.lineTo(x + 22, y + 22); for (let k = 5; k >= 0; k--) ctx.lineTo(x - 22 + k * 8.8, y + 22 + (k % 2 ? 6 : -2) + Math.sin(t * 4 + k) * 3); ctx.closePath(); ctx.fillStyle = gg; ctx.fill();
+    ctx.restore(); ctx.save(); ctx.globalAlpha = .4 + solid * .6; for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + sgn * 7, y - 18); ctx.lineTo(x + sgn * 16, y - 32); ctx.lineTo(x + sgn * 16, y - 14); ctx.fillStyle = 'rgba(235,240,255,.85)'; ctx.fill(); } ell(ctx, x - 8, y - 6, 3, 4, '#223'); ell(ctx, x + 8, y - 6, 3, 4, '#223'); ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(solid > .55 ? 'revealed' : 'hidden', x, y + 48);
+    const bx = 100, by = 140; ctx.save(); const bg = ctx.createLinearGradient(bx - 70, 0, bx + 70, 0); bg.addColorStop(0, 'rgba(255,90,100,.32)'); bg.addColorStop(1, 'rgba(255,140,90,.32)'); ctx.fillStyle = bg; rr(ctx, bx - 72, by - 14, 144, 28, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,170,170,.8)'; ctx.lineWidth = 2; ctx.stroke(); ctx.clip(); const sh = ((t * 60) % 180) - 40; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(bx - 72 + sh, by - 14); ctx.lineTo(bx - 72 + sh + 18, by - 14); ctx.lineTo(bx - 72 + sh - 4, by + 14); ctx.lineTo(bx - 72 + sh - 22, by + 14); ctx.fill(); ctx.restore(); } });
+
+add({ skill: 'sc', n: 10, title: 'Seated queue in the elevator', effort: 'high',
+  tech: 'SpriteCast can seat a character on your own props, working out what stands in front of them, in 8 facings.',
+  apply: 'The elevator cabin shows its queue as cats actually sitting on a bench, front cat nearest the door. When the door opens the front cat stands up and walks out to the galaxy.',
+  cost: 'Seated pose per cat color', now: [{ t: 'elevator', x: 100, y: 100, s: 130 }],
+  idea(ctx, t, W, H) { floorPro(ctx, W, H); const open = (Math.sin(t * 1.2) + 1) / 2, x = 100, y = 104;
+    rr(ctx, x - 62, y - 62, 124, 124, 12); const g = ctx.createLinearGradient(0, y - 62, 0, y + 62); g.addColorStop(0, '#34406a'); g.addColorStop(1, '#1d2444'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#8392d8'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#0f1430'; rr(ctx, x - 52, y - 52, 104, 96, 8); ctx.fill();
+    ctx.fillStyle = '#5b4a3a'; rr(ctx, x - 46, y + 18, 92, 12, 4); ctx.fill(); ctx.fillStyle = '#7a6350'; ctx.fillRect(x - 46, y + 16, 92, 4);
+    const cols = ['orange', 'blue', 'green']; [-1, 0, 1].forEach((k, i) => pCat(ctx, x + k * 28, y + 4, 36, cols[i], { squash: .88, shadow: { dx: 1, dy: 2, blur: 2, a: .3 }, blink: false }, t + i));
+    const dw = open * 40; ctx.fillStyle = '#4a5a9a'; ctx.fillRect(x - 52, y - 52, 52 - dw, 96); ctx.fillRect(x + dw, y - 52, 52 - dw, 96); ctx.strokeStyle = '#aab6f5'; ctx.lineWidth = 1.5; ctx.strokeRect(x - 52, y - 52, 52 - dw, 96); ctx.strokeRect(x + dw, y - 52, 52 - dw, 96);
+    ctx.fillStyle = open > .5 ? '#8dff9c' : '#ff9d8d'; ctx.beginPath(); ctx.arc(x, y - 58, 4, 0, TAU); ctx.fill(); } });
+
+/* ===== Codixel (sprites are 72 px, 4x the density of the first round, drawn at 1.5x to 3x) ===== */
+function floor2(ctx, W, H) { ctx.fillStyle = 'rgba(20,20,48,.9)'; rr(ctx, 6, 6, W - 12, H - 12, 16); ctx.fill(); ctx.save(); rr(ctx, 6, 6, W - 12, H - 12, 16); ctx.clip();
+  for (let j = -1; j < 4; j++) for (let i = -1; i < 4; i++) if ((i + j) % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.fillRect(10 + i * 150, 20 + j * 125, 150, 125); } ctx.restore();
+  ctx.strokeStyle = 'rgba(130,130,200,.3)'; ctx.lineWidth = 1.5; rr(ctx, 6, 6, W - 12, H - 12, 16); ctx.stroke(); }
+const cx_now = [{ t: 'galaxy', x: 70, y: 70, c: 'blue' }, { t: 'cat', x: 128, y: 70, c: 'orange' }, { t: 'galaxy', x: 70, y: 128, c: 'green' }, { t: 'cat', x: 128, y: 128, c: 'purple' }];
+const POS = [[85, 82], [235, 82], [85, 208], [235, 208]];
+const sprite = (ctx, cv, x, y, size) => drawPx(ctx, cv, x, y, size);
+function scene4(ctx, o, key) { floor2(ctx, 320, 320); const S = 108;
+  sprite(ctx, cached(key + 'gb', () => pxGalaxy('blue', o)), POS[0][0], POS[0][1], S); sprite(ctx, cached(key + 'co', () => pxCat('orange', o)), POS[1][0], POS[1][1], S);
+  sprite(ctx, cached(key + 'gg', () => pxGalaxy('green', o)), POS[2][0], POS[2][1], S); sprite(ctx, cached(key + 'cp', () => pxCat('purple', o)), POS[3][0], POS[3][1], S); }
+
+add({ skill: 'cx', n: 1, title: 'Hue-shifted color ramps', effort: 'low',
+  tech: 'Codixel builds every ramp so darker steps drift toward blue and lighter steps toward yellow, with saturation dipping at both ends. A lightness-only ramp reads flat and dead.',
+  apply: 'Generate each of the 11 game colors as a 7-step shifted ramp at startup. Every piece shades from it, so the whole board gets richer without a single new asset. The 4x denser sprite has room for all seven steps, plus fur, whiskers and stars.',
+  cost: 'Pure code, about 1 kB', now: cx_now,
+  idea(ctx, t, W, H) { scene4(ctx, { shift: true }, 'h1'); ['blue', 'orange', 'green', 'purple'].forEach((c, i) => { const R = ramp(c, 7, true); R.forEach((col, k) => { ctx.fillStyle = col; ctx.fillRect(24 + i * 74 + k * 9, H - 28, 9, 12); }); }); } });
+add({ skill: 'cx', n: 2, title: 'Colored selective outlines (no black)', effort: 'low',
+  tech: 'P.selout draws a one pixel outline in two colors taken from the sprite\'s own ramp: a mid tone on the light side and the darkest tone elsewhere, never black.',
+  apply: 'Swap the thin dark stroke for a ramp-colored outline. At this density the outline is 1 px against a 72 px sprite, so pieces stay crisp without looking like stickers.',
+  cost: 'Pure code', now: cx_now, idea: (ctx, t, W, H) => scene4(ctx, { shift: true, outline: 'selout' }, 'h2') });
+add({ skill: 'cx', n: 3, title: 'Rim light on the lit edge', effort: 'low',
+  tech: 'P.rimLight lifts the edge pixels that face the light by one ramp step. Codixel applies it before selout so the rim lands on the sprite, not on the outline.',
+  apply: 'Light always comes from the top left, as it does in the iOS version. The top-left edge of every galaxy and cat catches a thin highlight, which also helps pieces read on dark floors.',
+  cost: 'Pure code', now: cx_now, idea: (ctx, t, W, H) => scene4(ctx, { shift: true, rim: true, outline: 'selout' }, 'h3') });
+add({ skill: 'cx', n: 4, title: 'Banded shading with dither only at the seams', effort: 'low',
+  tech: 'Codixel keeps each shade as a flat band and mixes two colors only in a thin strip where the bands meet, never across the whole area.',
+  apply: 'Galaxy discs get seven flat bands with a checker strip at each seam, two spiral arms and a lane that darkens between them. The small one at the bottom shows what full dithering looks like instead.',
+  cost: 'Pure code', now: [{ t: 'galaxy', x: 100, y: 100, c: 'cyan', s: 90 }],
+  idea(ctx, t, W, H) { floor2(ctx, W, H); sprite(ctx, pxGalaxy('cyan', { shift: true, dither: 'band', outline: 'selout', rim: true, spin: t * .7 }), 160, 125, 216);
+    ctx.fillStyle = '#b9b9e6'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('band edges only', 160, 250);
+    sprite(ctx, cached('full4', () => pxGalaxy('cyan', { shift: true, dither: 'full' })), 52, 284, 72); ctx.textAlign = 'left'; ctx.fillText('full dither: noisy', 98, 288); } });
+add({ skill: 'cx', n: 5, title: 'Faceted gems for starred docks', effort: 'med',
+  tech: 'P.Gem lights a stone with strips and dark gaps so facets alternate between dark and bright, and picks the nearest palette color so shadows stay red or blue.',
+  apply: 'Starred and gold galaxies become cut gems: an outer ring of 16 facets, an inner table of 8, a hard glint and a sparkle that sweeps across. "Special" reads at a glance without a badge.',
+  cost: 'Pure code', now: [{ t: 'galaxy', x: 70, y: 100, c: 'gold', s: 70 }, { t: 'galaxy', x: 135, y: 100, c: 'purple', s: 70 }],
+  idea(ctx, t, W, H) { floor2(ctx, W, H); const gems = [['gold', 88, 150], ['purple', 232, 150]];
+    for (const [c, x, y] of gems) { sprite(ctx, cached('gem' + c, () => pxGalaxy(c, { shift: true, gem: true, outline: 'selout' })), x, y, 144); }
+    const k = (t * .6) % 1.4; for (const [c, x, y] of gems) { const gx = x - 62 + k * 100; ctx.save(); ctx.beginPath(); ctx.arc(x, y, 60, 0, TAU); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.moveTo(gx, y - 70); ctx.lineTo(gx + 10, y - 70); ctx.lineTo(gx - 22, y + 70); ctx.lineTo(gx - 32, y + 70); ctx.fill(); ctx.restore();
+      const tw = Math.max(0, Math.sin(t * 2.4 + x)); ctx.fillStyle = `rgba(255,255,255,${tw})`; const sx = x + 22, sy = y - 34; ctx.fillRect(sx - 1, sy - 6 * tw, 2, 12 * tw); ctx.fillRect(sx - 6 * tw, sy - 1, 12 * tw, 2); } } });
+add({ skill: 'cx', n: 6, title: 'Pixel cats with real faces', effort: 'med',
+  tech: 'P.cleanup removes stray pixels but keeps a lone pixel that is very different from its neighbors, such as an eye glint. Codixel pixelates from a reference rather than inventing from imagination.',
+  apply: 'Cats become 72 px sprites: iris gradient with a slit pupil and two glints, pink inner ears, a brow of tabby stripes, short fur strokes, a lighter muzzle and three whiskers a side. They blink every few seconds.',
+  cost: 'Pure code or a pixelated reference', now: [{ t: 'cat', x: 52, y: 100, c: 'orange', s: 52 }, { t: 'cat', x: 100, y: 100, c: 'blue', s: 52 }, { t: 'cat', x: 148, y: 100, c: 'pink', s: 52 }],
+  idea(ctx, t, W, H) { floor2(ctx, W, H); const blink = (t % 3.4) > 3.25, cs = ['orange', 'blue', 'pink', 'green'];
+    cs.forEach((c, i) => sprite(ctx, cached('cat6' + c + blink, () => pxCat(c, { shift: true, rim: true, outline: 'selout', blink })), POS[i][0] - 2, POS[i][1] + 4, 144)); } });
+add({ skill: 'cx', n: 7, title: 'Flowing flame trail on comets', effort: 'med',
+  tech: 'Codixel\'s Flow, Flame and Smoke classes build effects from a value per pixel (shape plus moving noise), cut at a threshold and colored in flat bands, with dither only where bands meet.',
+  apply: 'The Frozen Comet is a faceted ice stone with a torn, banded tail that breaks into embers toward its end. Cosmic dust becomes banded smoke with warm glints, rising and thinning instead of static speckle.',
+  cost: 'Pure code, animated', now: [{ t: 'comet', x: 70, y: 70 }, { t: 'dust', x: 128, y: 128 }],
+  idea(ctx, t, W, H) { floor2(ctx, W, H); const f = Math.floor(t * 12); sprite(ctx, cached('c7' + f, () => pxComet(f / 12)), 150, 100, 288); sprite(ctx, cached('d7' + Math.floor(t * 4), () => pxDust(3, Math.floor(t * 4) * .25)), 210, 248, 144); } });
+add({ skill: 'cx', n: 8, title: 'Parallax space behind the board', effort: 'med',
+  tech: 'Codixel builds scenes in layers from far to near, with haze on the far layers, one light, and loops that return exactly to the start frame.',
+  apply: 'Banded nebula clouds and three star layers drift at different speeds behind a translucent board. It costs the grid nothing and gives the screen depth while you think.',
+  cost: 'Pure code, one canvas', now: [{ t: 'galaxy', x: 100, y: 100, c: 'blue', s: 70 }],
+  idea(ctx, t, W, H) { const bg = cached('nebula', () => { const cv = mkCanvas(160, 160), g = cv.getContext('2d'), cols = ['#0d0b2a', '#16124a', '#211a66', '#2f2380', '#43309a'];
+      for (let j = 0; j < 160; j++) for (let i = 0; i < 160; i++) { const v = fbm(i * .03, j * .035, 9) * 1.2 + fbm(i * .09, j * .09, 4) * .25 - .1; let b = clamp(Math.floor(v * 5 - .6), 0, 4); const fr = v * 5 - .6 - Math.floor(v * 5 - .6); if (fr > .82 && ((i + j) & 1) && b < 4) b++; g.fillStyle = cols[b]; g.fillRect(i, j, 1, 1); } return cv; });
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(bg, 0, 0, 320, 320);
+    [[26, .08, 1, '#5a5a9a'], [40, .22, 2, '#a0a0e0'], [60, .55, 2, '#ffffff']].forEach(([n, sp, sz, col], li) => { ctx.fillStyle = col; for (let k = 0; k < n; k++) { const x = ((hsh(k, 11, li) * 320 - t * sp * 40) % 320 + 320) % 320, y = hsh(k, 12, li) * 320; ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, sz, sz); } });
+    ctx.fillStyle = 'rgba(14,14,36,.6)'; rr(ctx, 40, 40, 240, 240, 16); ctx.fill(); ctx.strokeStyle = 'rgba(140,140,220,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    const f = Math.floor(t * 3) % 24; sprite(ctx, cached('p8' + f, () => pxGalaxy('blue', { shift: true, rim: true, outline: 'selout', dither: 'band', spin: f * .26 })), 160, 160, 180); } });
+add({ skill: 'cx', n: 9, title: 'Height-field walls, rocks and dust', effort: 'med',
+  tech: 'Codixel draws rock, earth and masonry from a height function lit by the one light, never as flat color with noise on top. Lines are pixel-perfect and one ramp step darker.',
+  apply: 'Walls become bevel-lit brick with cracks, chips and per-brick tone; asteroids get a lit crater rim, a shaded floor and cavity darkening. All three share the same ramp family as the galaxies.',
+  cost: 'Pure code', now: [{ t: 'wall', x: 62, y: 70 }, { t: 'asteroid', x: 138, y: 70 }, { t: 'dust', x: 100, y: 138 }],
+  idea(ctx, t, W, H) { floor2(ctx, W, H); sprite(ctx, cached('w9', () => pxWall({ shift: true })), 88, 92, 144); sprite(ctx, cached('a9', () => pxAsteroid(4, true)), 232, 92, 144); sprite(ctx, cached('d9', () => pxDust(8, 0)), 160, 232, 144); } });
+add({ skill: 'cx', n: 10, title: 'Bone-rigged idle motion', effort: 'high',
+  tech: 'P.Rig lets parts turn at joints (ears, tail, head) with parent-child bones, and Codixel checks bone ownership before animating so nothing tears.',
+  apply: 'Cats get a looping idle: an ear flick, a tail swish and a blink, stepped at 8 frames per second so it stays pixel-crisp. Cats waiting in the queue idle out of phase with each other.',
+  cost: 'Pure code, a few frames per cat', now: [{ t: 'cat', x: 50, y: 100, c: 'orange', s: 52 }, { t: 'cat', x: 100, y: 100, c: 'green', s: 52 }, { t: 'cat', x: 150, y: 100, c: 'purple', s: 52 }],
+  idea(ctx, t, W, H) { floor2(ctx, W, H); ['orange', 'green', 'purple'].forEach((c, i) => { const f = Math.floor((t + i * .37) * 8), tail = (Math.sin(f * .7) + 1) / 2, ear = (f % 24 === 5 || f % 24 === 6) ? 2 : 0, blink = f % 30 === 12;
+      sprite(ctx, cached(`rig${c}${f % 120}`, () => pxCat(c, { shift: true, rim: true, outline: 'selout', body: true, tail, earL: i === 1 ? 0 : ear, earR: i === 1 ? ear : 0, blink })), 56 + i * 104, 160, 108); }); } });
+
+/* ---------- build the page ---------- */
+const grid = document.getElementById('grid'), live = [];
+let paused = false;
+function setup(card) {
+  const el = document.createElement('article'); el.className = `card ${card.skill}`; el.dataset.skill = card.skill;
+  el.innerHTML = `<div class="views"><div class="view"><span class="tag">Now</span><canvas></canvas></div><div class="view big"><span class="tag">Idea</span><canvas></canvas></div></div>
+  <div class="body"><div class="top"><span class="num">${card.skill === 'sc' ? 'SpriteCast' : 'Codixel'} ${card.n}</span><h2>${card.title}</h2></div>
+  <p><b>The technique:</b> ${card.tech}</p><p><b>In Galaxy Cats:</b> ${card.apply}</p>
+  <div class="meta"><span class="pill e-${card.effort}">Effort: ${card.effort === 'low' ? 'low' : card.effort === 'med' ? 'medium' : 'high'}</span><span class="pill">${card.cost}</span></div></div>`;
+  grid.appendChild(el);
+  const [c1, c2] = el.querySelectorAll('canvas'); const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const sz = (cv, w, h) => { cv.width = w * dpr; cv.height = h * dpr; return cv.getContext('2d'); };
+  const x1 = sz(c1, 200, 200), x2 = sz(c2, 320, 320);
+  const nowFn = flatScene(card.now);
+  const draw = (ctx, fn, t, w, h) => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); ctx.textAlign = 'left'; ctx.globalAlpha = 1; fn(ctx, t, w, h); };
+  const wrap = card.skill === 'sc' ? (ctx, t) => { ctx.save(); ctx.scale(1.6, 1.6); card.idea(ctx, t, 200, 200); ctx.restore(); } : card.idea;
+  draw(x1, nowFn, 0, 200, 200);
+  const o = { el, x2, idea: wrap, draw, visible: false, w: 320, h: 320 }; live.push(o);
+  new IntersectionObserver(es => { o.visible = es[0].isIntersecting; if (o.visible) o.draw(o.x2, o.idea, performance.now() / 1000, o.w, o.h); }, { rootMargin: '80px' }).observe(el);
+}
+CARDS.forEach(setup);
+function loop(ms) { if (!paused) { const t = ms / 1000; for (const o of live) if (o.visible && !o.el.hidden) o.draw(o.x2, o.idea, t, o.w, o.h); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+document.getElementById('bar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'pause') { paused = !paused; b.setAttribute('aria-pressed', paused); b.textContent = paused ? 'Resume animation' : 'Pause animation'; return; }
+  document.querySelectorAll('.chip[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const f = b.dataset.f; for (const o of live) o.el.hidden = f !== 'all' && o.el.dataset.skill !== f;
+});
+</script>
+</body>
+</html>

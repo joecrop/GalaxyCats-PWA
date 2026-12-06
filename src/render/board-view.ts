@@ -1,12 +1,12 @@
 // Canvas board: layout, drawing, drag-to-slide input, and move animations. Owns no game rules; it asks the engine.
-import { setClock } from './art';
+import { arrowGate, blackHole, channelPipe, prismCrystal, setClock, wormholeMouth } from './art';
 import { catSpritesReady, loadCatSprites, onCatSpritesReady } from './cat-sprites';
 import { idx, isSlidable } from '../engine/board';
 import type { Game } from '../engine/game';
 import { applySlide, pieceCells } from '../engine/slide';
-import { DELTA, type Absorbed, type Board, type Cat, type Cell, type Dir, type ResolveResult } from '../engine/types';
+import { DELTA, FIXTURE_KINDS, type Absorbed, type Board, type Cat, type Cell, type Dir, type ResolveResult } from '../engine/types';
 import * as D from './draw';
-import { colorCss } from './palette';
+import { colorCss, rgbOf } from './palette';
 
 const STEP_AT = 0.7; // finger must be this far (in cells) past the piece to take the next step: a galaxy 70% over a cat takes it
 const RUBBER = 0.35;
@@ -168,16 +168,22 @@ export class BoardView {
     this.kick();
   };
 
+  /** How far the finger-driven route has travelled, in cells (a wormhole jump does not count: the finger did not move). */
+  private route(d: Drag): [number, number] {
+    let x = 0, y = 0;
+    for (const st of d.stack) { x += DELTA[st.dir][0]; y += DELTA[st.dir][1]; }
+    return [x, y];
+  }
+
   private refreshLegal(d: Drag) {
     for (const dir of ['L', 'R', 'U', 'D'] as Dir[]) d.legal[dir] = this.tryStep(d.board, d.at, dir) !== null;
   }
 
   /** One-cell slide on the scratch board, or null if the rules refuse it. */
   private tryStep(board: Board, at: { col: number; row: number }, dir: Dir): Step | null {
-    const r = applySlide({ col: at.col, row: at.row, dir, mag: 1 }, board, false, false);
+    const r = applySlide({ col: at.col, row: at.row, dir, mag: 1 }, board, false, false, true);
     if (r.steps === 0) return null;
-    const [dc, dr] = DELTA[dir];
-    return { dir, board: r.board, at: { col: at.col + dc, row: at.row + dr } };
+    return { dir, board: r.board, at: { col: at.col + r.dx, row: at.row + r.dy } }; // a wormhole jump moves it further
   }
 
   private setBoard(d: Drag, board: Board, at: { col: number; row: number }) {
@@ -194,7 +200,7 @@ export class BoardView {
     d.tx = (e.clientX - d.startX) / this.cs;
     d.ty = (e.clientY - d.startY) / this.cs;
     for (let guard = 0; guard < 64; guard++) {
-      const dispX = d.at.col - d.origin.col, dispY = d.at.row - d.origin.row;
+      const [dispX, dispY] = this.route(d);
       const rx = d.tx - dispX, ry = d.ty - dispY;
       // Reverse the last step when the finger comes back past it.
       const last = d.stack[d.stack.length - 1];
@@ -222,7 +228,7 @@ export class BoardView {
       }
       if (!stepped) { if (want.length) d.attempted = true; break; }
     }
-    const dispX = d.at.col - d.origin.col, dispY = d.at.row - d.origin.row;
+    const [dispX, dispY] = this.route(d);
     const ease = (r: number, dirPos: Dir, dirNeg: Dir) => {
       const dir = r >= 0 ? dirPos : dirNeg;
       const v = Math.abs(r);
@@ -394,6 +400,18 @@ export class BoardView {
     // floors (conveyors and switches live in side tables so they show under galaxies too)
     for (const [i, st] of b.conveyors) D.conveyor(ctx, this.px(i % b.cols), this.py(Math.floor(i / b.cols)), s, st.dir);
     for (const i of b.switches.keys()) D.switchCell(ctx, this.px(i % b.cols), this.py(Math.floor(i / b.cols)), s);
+    const pairs: string[] = [];
+    for (const [i, f] of b.fixtures) {
+      const fx = this.px(i % b.cols), fy = this.py(Math.floor(i / b.cols));
+      switch (f.kind) {
+        case 'arrow': arrowGate(ctx, fx, fy, s, f.conv ?? 'R'); break;
+        case 'prism': prismCrystal(ctx, fx, fy, s, rgbOf(f.color)); break;
+        case 'wormhole': { let h = pairs.indexOf(f.pair ?? ''); if (h < 0) { h = pairs.length; pairs.push(f.pair ?? ''); } wormholeMouth(ctx, fx, fy, s, h); break; }
+        case 'channel': channelPipe(ctx, fx, fy, s, f.ent ?? 'R', f.conv ?? 'D'); break;
+        case 'blackhole': blackHole(ctx, fx, fy, s); break;
+        default: break;
+      }
+    }
 
     // queues -> cats per elevator
     const catById = new Map(b.cats.map(c => [c.id, c]));
@@ -415,7 +433,7 @@ export class BoardView {
     };
     for (const c of b.cells) {
       if (c.kind === 'dock' || c.kind === 'comet_obstacle') moving.push(c);
-      else if (c.kind !== 'empty' && c.kind !== 'conveyor' && c.kind !== 'conveyor_switch') drawStatic(c);
+      else if (c.kind !== 'empty' && c.kind !== 'conveyor' && c.kind !== 'conveyor_switch' && !FIXTURE_KINDS.has(c.kind)) drawStatic(c);
     }
     for (const e of b.edge) drawStatic(e);
 

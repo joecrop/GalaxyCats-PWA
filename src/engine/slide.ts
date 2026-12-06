@@ -1,10 +1,11 @@
 // Port of Swift `SlideApplier`. Pure: (move, board) -> new board. Never mutates its input.
 import { cellAt, emptyCell, idx, inBounds, isSlidable, shallowClone } from './board';
-import { ALL_DIRS, DELTA, OPPOSITE, type Absorbed, type Board, type Cat, type Cell, type Dir, type Move, type Shift, type SlideResult } from './types';
+import { ALL_DIRS, DELTA, FIXTURE_KINDS, OPPOSITE, type Absorbed, type Board, type Cat, type Cell, type Dir, type Move, type Shift, type SlideResult } from './types';
 
 const key = (c: number, r: number) => (r + 16) * 64 + (c + 16);
 const noop = (board: Board): SlideResult => ({
   board, steps: 0, absorbed: [], removed: [], asteroidShifts: [], wellsConsumed: [], conveyorShifts: [], switchesFlipped: [],
+  destroyed: [], dx: 0, dy: 0,
 });
 
 interface Pos { col: number; row: number }
@@ -30,6 +31,8 @@ function catMatches(g: Galaxy | undefined, cat: Cat) {
 
 function floorUnder(b: Board, col: number, row: number): Cell {
   const i = idx(b, col, row);
+  const fx = b.fixtures.get(i);
+  if (fx) return fx;
   const conv = b.conveyors.get(i);
   if (conv) return { kind: 'conveyor', col, row, conv: conv.dir, lane: conv.lane };
   const target = b.switches.get(i);
@@ -76,8 +79,14 @@ function tryPushChain(
   };
 }
 
-/** Apply one slide. `removePieces`: vacate galaxies at capacity 0 immediately. `cascade`: run the conveyor auto-push. */
-export function applySlide(move: Move, board: Board, removePieces = true, cascade = true): SlideResult {
+/** Cells a wormhole exit may land a galaxy on. */
+const EXIT_OK = new Set(['empty', 'prism', 'wormhole', 'conveyor', 'conveyor_switch']);
+
+/**
+ * Apply one slide. `removePieces`: vacate galaxies at capacity 0 immediately. `cascade`: run the conveyor/channel auto-push.
+ * `scratch`: a drag preview, where a black hole does not swallow the galaxy yet (that happens when the drag is released).
+ */
+export function applySlide(move: Move, board: Board, removePieces = true, cascade = true, scratch = false): SlideResult {
   if (!inBounds(board, move.col, move.row)) return noop(board);
   const anchorCell = board.cells[idx(board, move.col, move.row)]!;
   if (!isSlidable(anchorCell) || move.mag <= 0) return noop(board);
@@ -97,6 +106,8 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
   const absorbedAll: Absorbed[] = [];
   const switchLanes: string[] = [];
   let steps = 0;
+  let tdc = 0, tdr = 0; // total displacement (a wormhole jump adds to it)
+  let swallowed = false;
   const movingPieceId = anchorCell.pieceId;
 
   const asteroids = new Set<number>(), anchors = new Set<number>(), wells = new Set<number>();
@@ -132,6 +143,8 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
     const stepShifts: Shift[] = [];
     const stepWells: Pos[] = [];
     const stepLanes: string[] = [];
+    let jump: { dc: number; dr: number } | undefined;
+    let hole = false;
 
     for (const np of nextList) {
       if (!inBounds(board, np.col, np.row)) { legal = false; break; }
@@ -146,6 +159,18 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
         continue;
       }
       if (target.kind === 'conveyor') continue;
+      if (FIXTURE_KINDS.has(target.kind)) {
+        if (target.kind === 'arrow' && move.dir !== target.conv) { legal = false; break; }
+        if (target.kind === 'channel' && move.dir !== target.ent) { legal = false; break; }
+        if (target.kind === 'blackhole' && !scratch) hole = true;
+        if (target.kind === 'wormhole' && target.pair !== undefined && !jump) {
+          let partner: Cell | undefined;
+          for (const f of board.fixtures.values()) if (f.kind === 'wormhole' && f.pair === target.pair && (f.col !== np.col || f.row !== np.row)) { partner = f; break; }
+          if (!partner) { legal = false; break; }
+          jump = { dc: partner.col - np.col, dr: partner.row - np.row };
+        }
+        continue;
+      }
       if (target.kind === 'drift_well') legal = false; // only an asteroid pushed onto a well clears it
       else if (board.switches.has(i)) stepLanes.push(board.switches.get(i)!); // switch hidden under a galaxy
       if (!legal) break;
@@ -184,6 +209,18 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
     }
     if (!legal) break;
 
+    // A wormhole carries the whole galaxy to its twin: every cell must find room there.
+    if (jump) {
+      for (const np of nextList) {
+        const qc = np.col + jump.dc, qr = np.row + jump.dr;
+        const qk = key(qc, qr);
+        if (!inBounds(board, qc, qr)) { legal = false; break; }
+        if (currentKeys.has(qk) || nextKeys.has(qk)) continue;
+        if (!EXIT_OK.has(board.cells[idx(board, qc, qr)]!.kind) || cats.some(t => t.col === qc && t.row === qr && !stepAbsorbedIds.has(t.id))) { legal = false; break; }
+      }
+      if (!legal) break;
+    }
+
     // Commit the step.
     if (stepAbsorbed.length) cats = cats.filter(t => !stepAbsorbedIds.has(t.id));
     caps = stepCaps;
@@ -204,12 +241,21 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
     }
     absorbedAll.push(...stepAbsorbed);
     switchLanes.push(...stepLanes);
-    current = nextList;
-    currentKeys = nextKeys;
+    let sdc = dc, sdr = dr;
+    if (jump) {
+      sdc += jump.dc; sdr += jump.dr;
+      current = nextList.map(p => ({ col: p.col + jump!.dc, row: p.row + jump!.dr }));
+      currentKeys = new Set(current.map(p => key(p.col, p.row)));
+    } else {
+      current = nextList;
+      currentKeys = nextKeys;
+    }
     const shifted = new Map<number, Galaxy>();
-    for (const [k, v] of galaxyByKey) shifted.set(k + dr * 64 + dc, v);
+    for (const [k, v] of galaxyByKey) shifted.set(k + sdr * 64 + sdc, v);
     galaxyByKey = shifted;
+    tdc += sdc; tdr += sdr;
     steps++;
+    if (hole) { swallowed = true; break; }
   }
 
   if (steps === 0) return noop(board);
@@ -227,10 +273,14 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
 
   const originals = moving.map(p => board.cells[idx(board, p.col, p.row)]!);
   for (const p of moving) nb.cells[idx(nb, p.col, p.row)] = floorUnder(nb, p.col, p.row);
-  const sc = dc * steps, sr = dr * steps;
-  for (const o of originals) {
+  const sc = tdc, sr = tdr;
+  if (!swallowed) for (const o of originals) {
     const col = o.col + sc, row = o.row + sr;
     nb.cells[idx(nb, col, row)] = { ...o, col, row };
+  }
+  const destroyed: string[] = [];
+  if (swallowed) {
+    for (const o of originals) if (o.pieceId !== undefined && !destroyed.includes(o.pieceId)) { destroyed.push(o.pieceId); delete nb.caps[o.pieceId]; }
   }
 
   if (asteroidShifts.length || wellsConsumed.length) {
@@ -257,18 +307,21 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
     const startMoves = nb.moveCount;
     let budget = nb.cols + nb.rows;
     while (budget-- > 0) {
-      if (movingPieceId === undefined) break;
+      if (movingPieceId === undefined || swallowed) break;
       const galaxy = nb.cells.filter(c => c.pieceId === movingPieceId); // row-major already
       if (galaxy.length === 0) break;
       let pushDir: Dir | undefined;
       for (const c of galaxy) {
         const st = nb.conveyors.get(idx(nb, c.col, c.row));
         if (st) { pushDir = st.dir; break; }
+        const fx = nb.fixtures.get(idx(nb, c.col, c.row));
+        if (fx?.kind === 'channel' && fx.conv) { pushDir = fx.conv; break; }
       }
       if (!pushDir) break;
       const first = galaxy[0]!;
       const r = applySlide({ col: first.col, row: first.row, dir: pushDir, mag: Math.max(nb.cols, nb.rows) }, nb, false, false);
       if (r.steps === 0) break;
+      destroyed.push(...r.destroyed);
       const [cdc, cdr] = DELTA[pushDir];
       for (const g of galaxy) {
         conveyorShifts.push({ fromCol: g.col, fromRow: g.row, toCol: g.col + cdc * r.steps, toRow: g.row + cdr * r.steps, dir: pushDir });
@@ -283,7 +336,7 @@ export function applySlide(move: Move, board: Board, removePieces = true, cascad
   }
 
   const removed = removePieces ? removeCompleted(nb) : [];
-  return { board: nb, steps, absorbed: absorbedAll, removed, asteroidShifts, wellsConsumed, conveyorShifts, switchesFlipped };
+  return { board: nb, steps, absorbed: absorbedAll, removed, asteroidShifts, wellsConsumed, conveyorShifts, switchesFlipped, destroyed, dx: tdc, dy: tdr };
 }
 
 /** Vacate every slidable piece whose capacity has hit 0. Mutates `b` (callers pass a fresh clone). */

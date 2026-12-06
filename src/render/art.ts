@@ -214,3 +214,117 @@ export function glossyStar(ctx: CanvasRenderingContext2D, cx: number, cy: number
   const u = (t * 0.5) % 1;
   star4(ctx, cx - r * 0.3 + u * r * 0.6, cy - r * 0.38 + u * r * 0.3, Math.max(2, r * 0.3), [255, 255, 255], Math.sin(u * Math.PI));
 }
+
+// ---- floor fixtures: arrow gate, prism, wormhole, channel, black hole ----
+type Dir = 'L' | 'R' | 'U' | 'D';
+const VEC: Record<Dir, [number, number]> = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] };
+
+/** One-way gate: chevrons stream the way through; posts on the sides show it is shut the other ways. */
+export function arrowGate(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: Dir) {
+  const t = seconds(), cx = x + s / 2, cy = y + s / 2, [vx, vy] = VEC[dir], ang = Math.atan2(vy, vx);
+  ctx.save();
+  rr(ctx, x + s * 0.06, y + s * 0.06, s * 0.88, s * 0.88, s * 0.16);
+  ctx.fillStyle = 'rgba(40,200,190,0.10)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(80,230,215,0.5)'; ctx.lineWidth = s * 0.03; ctx.stroke();
+  ctx.translate(cx, cy); ctx.rotate(ang);
+  // posts on the two closed sides
+  ctx.fillStyle = 'rgba(80,230,215,0.85)';
+  for (const sy of [-1, 1]) { ctx.beginPath(); ctx.roundRect(-s * 0.3, sy * s * 0.36 - s * 0.03, s * 0.6, s * 0.06, s * 0.03); ctx.fill(); }
+  // chevrons marching forward
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const u = (t * 0.9 + i / 3) % 1, px = (u - 0.5) * s * 0.7, a = Math.sin(u * Math.PI);
+    ctx.strokeStyle = rgba([150, 255, 240], a); ctx.lineWidth = s * 0.07;
+    ctx.beginPath(); ctx.moveTo(px - s * 0.09, -s * 0.18); ctx.lineTo(px + s * 0.05, 0); ctx.lineTo(px - s * 0.09, s * 0.18); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Prism: a faceted crystal in its color throwing a slow rainbow shimmer. */
+export function prismCrystal(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, c: RGB) {
+  const t = seconds(), cx = x + s / 2, cy = y + s / 2, r = s * 0.34;
+  ctx.save();
+  glow(ctx, cx, cy, s * 0.55, c, 0.45 + 0.15 * Math.sin(t * 2));
+  const pts: [number, number][] = [[cx, cy - r * 1.15], [cx + r * 0.85, cy], [cx, cy + r * 1.15], [cx - r * 0.85, cy]];
+  ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
+  const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  g.addColorStop(0, rgba(lit(c, 0.75), 0.95)); g.addColorStop(0.5, rgba(c, 0.9)); g.addColorStop(1, rgba(drk(c, 0.45), 0.95));
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = rgba(lit(c, 0.85), 0.9); ctx.lineWidth = s * 0.03; ctx.stroke();
+  ctx.lineWidth = s * 0.015; ctx.strokeStyle = rgba(lit(c, 0.9), 0.6);
+  ctx.beginPath(); ctx.moveTo(pts[0]![0], pts[0]![1]); ctx.lineTo(cx, cy + r * 0.2); ctx.lineTo(pts[1]![0], pts[1]![1]); ctx.moveTo(cx, cy + r * 0.2); ctx.lineTo(pts[3]![0], pts[3]![1]); ctx.stroke();
+  ctx.clip();
+  const sweep = ((t * 0.5) % 1) * 2.6 - 0.8;
+  const sg = ctx.createLinearGradient(cx - r + sweep * r, cy - r, cx - r + sweep * r + r * 0.6, cy + r);
+  sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.55)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sg; ctx.fillRect(cx - r * 1.2, cy - r * 1.3, r * 2.4, r * 2.6);
+  ctx.restore();
+  // little rainbow sparkles around it
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const a = t * 0.8 + (i * TAU) / 4, rr2 = s * (0.4 + 0.04 * Math.sin(t * 3 + i));
+    star4(ctx, cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2 * 0.9, s * 0.05, [[255, 120, 160], [255, 220, 120], [120, 255, 190], [140, 160, 255]][i] as RGB, 0.7);
+  }
+  ctx.restore();
+}
+
+/** Wormhole mouth: spinning rings pulling inward; each pair gets its own hue. */
+export function wormholeMouth(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, pairHue: number) {
+  const t = seconds(), cx = x + s / 2, cy = y + s / 2;
+  const c: RGB = [[120, 220, 255], [255, 140, 220], [170, 255, 150], [255, 200, 110]][pairHue % 4] as RGB;
+  ctx.save();
+  ctx.fillStyle = '#05061a'; ctx.beginPath(); ctx.arc(cx, cy, s * 0.4, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 4; k++) {
+    const u = (t * 0.7 + k / 4) % 1, r = s * 0.42 * (1 - u), a = (1 - u) * 0.9;
+    ctx.strokeStyle = rgba(lit(c, u * 0.5), a); ctx.lineWidth = s * 0.03 * (1 + (1 - u));
+    ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.9, t * 0.8 * (k % 2 ? 1 : -1), 0, TAU * 0.78); ctx.stroke();
+  }
+  glow(ctx, cx, cy, s * 0.3, c, 0.5);
+  ctx.restore();
+  ctx.strokeStyle = rgba(c, 0.8); ctx.lineWidth = s * 0.035; ctx.beginPath(); ctx.arc(cx, cy, s * 0.41, 0, TAU); ctx.stroke();
+}
+
+/** Channel: a pipe entering one side and leaving at a right angle, with light flowing through. */
+export function channelPipe(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, enter: Dir, exit: Dir) {
+  const t = seconds(), cx = x + s / 2, cy = y + s / 2;
+  const inSide = VEC[enter], out = VEC[exit];
+  const sx = cx - inSide[0] * s * 0.5, sy = cy - inSide[1] * s * 0.5; // where it opens (the side you come from)
+  const ex = cx + out[0] * s * 0.5, ey = cy + out[1] * s * 0.5;
+  const path = () => { ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(cx, cy); ctx.lineTo(ex, ey); };
+  ctx.save();
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+  path(); ctx.strokeStyle = '#2a2f4d'; ctx.lineWidth = s * 0.52; ctx.stroke();
+  path(); ctx.strokeStyle = '#5b86c9'; ctx.lineWidth = s * 0.44; ctx.stroke();
+  path(); ctx.strokeStyle = '#0b1230'; ctx.lineWidth = s * 0.34; ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 5; i++) {
+    const u = (t * 0.8 + i / 5) % 1;
+    const px = u < 0.5 ? sx + (cx - sx) * u * 2 : cx + (ex - cx) * (u - 0.5) * 2;
+    const py = u < 0.5 ? sy + (cy - sy) * u * 2 : cy + (ey - cy) * (u - 0.5) * 2;
+    glow(ctx, px, py, s * 0.17, [120, 230, 255], 0.9 * Math.sin(u * Math.PI));
+  }
+  ctx.restore();
+  // chevron where the pipe opens, so the entrance is readable
+  ctx.save(); ctx.translate(sx + inSide[0] * s * 0.1, sy + inSide[1] * s * 0.1); ctx.rotate(Math.atan2(inSide[1], inSide[0]));
+  ctx.strokeStyle = 'rgba(160,240,255,0.9)'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-s * 0.04, -s * 0.1); ctx.lineTo(s * 0.04, 0); ctx.lineTo(-s * 0.04, s * 0.1); ctx.stroke();
+  ctx.restore();
+}
+
+/** Black hole: an event-horizon disc ringed by a fiery accretion disk; reads as dangerous, unlike a gravity well. */
+export function blackHole(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  const t = seconds(), cx = x + s / 2, cy = y + s / 2;
+  ctx.save();
+  glow(ctx, cx, cy, s * 0.62, [255, 110, 40], 0.35 + 0.1 * Math.sin(t * 3));
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) {
+    const u = (t * 0.35 + hash(i)) % 1, a = hash(i + 7) * TAU + t * (1.6 - u), r = s * (0.2 + u * 0.24);
+    ctx.fillStyle = rgba(u < 0.4 ? [255, 235, 190] : [255, 140, 50], (1 - u) * 0.9);
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.55, s * 0.018 + (1 - u) * s * 0.012, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx, cy, s * 0.22, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,200,130,0.9)'; ctx.lineWidth = s * 0.03; ctx.beginPath(); ctx.arc(cx, cy, s * 0.225, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,120,50,0.5)'; ctx.lineWidth = s * 0.02; ctx.beginPath(); ctx.ellipse(cx, cy, s * 0.44, s * 0.26, -0.35, 0, TAU); ctx.stroke();
+}

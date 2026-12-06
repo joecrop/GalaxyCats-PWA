@@ -8,7 +8,7 @@ export const PACK_SIZE = 100;
 export const COLORS = ['pink', 'blue', 'cyan', 'yellow', 'white', 'red', 'green', 'orange', 'black', 'purple', 'gold'] as const;
 export type Color = (typeof COLORS)[number];
 
-export const KINDS = ['dock', 'queue_entrance', 'forcefield', 'comet_obstacle', 'conveyor', 'cosmic_dust', 'wall', 'drift_asteroid', 'anchor_asteroid', 'drift_well', 'conveyor_switch'] as const;
+export const KINDS = ['dock', 'queue_entrance', 'forcefield', 'comet_obstacle', 'conveyor', 'cosmic_dust', 'wall', 'drift_asteroid', 'anchor_asteroid', 'drift_well', 'conveyor_switch', 'arrow', 'prism', 'wormhole', 'channel', 'blackhole'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export const DIRS = ['U', 'R', 'D', 'L'] as const;
@@ -44,6 +44,8 @@ export interface PackPiece {
   anycat?: 1; // clears_on_any_cat
   lane?: string; // lane_id
   tlane?: string; // target_lane_id
+  ent?: number; // DIRS index: channel entry move direction (its exit is `conv`; an arrow gate's pass direction is `conv`)
+  wh?: string; // wormhole pair id
 }
 
 /** Cat tuple: [col, row, colorIdx, spawnIndex, flagBits?, barrierColorIdx?] (trailing defaults omitted). */

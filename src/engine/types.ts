@@ -11,7 +11,11 @@ export const OPPOSITE: Record<Dir, Dir> = { L: 'R', R: 'L', U: 'D', D: 'U' };
 
 export type CellKind =
   | 'empty' | 'dock' | 'wall' | 'forcefield' | 'queue_entrance' | 'comet_obstacle' | 'cosmic_dust'
-  | 'drift_asteroid' | 'anchor_asteroid' | 'drift_well' | 'conveyor' | 'conveyor_switch';
+  | 'drift_asteroid' | 'anchor_asteroid' | 'drift_well' | 'conveyor' | 'conveyor_switch'
+  | 'arrow' | 'prism' | 'wormhole' | 'channel' | 'blackhole';
+
+/** Floor fixtures: galaxies glide over them (see `Board.fixtures`). Each has its own rule in `applySlide`. */
+export const FIXTURE_KINDS: ReadonlySet<CellKind> = new Set<CellKind>(['arrow', 'prism', 'wormhole', 'channel', 'blackhole']);
 
 /** Immutable once placed on a board: copy-on-write via `{ ...cell, field }`. */
 export interface Cell {
@@ -25,7 +29,9 @@ export interface Cell {
   queueId?: string;
   door?: Dir; // elevator door side
   allDoors?: boolean; // elevator releases to a galaxy on any side
-  conv?: Dir; // conveyor heading
+  conv?: Dir; // conveyor heading; for an arrow gate the only direction it can be entered; for a channel the exit direction
+  ent?: Dir; // channel: the move direction it can be entered with
+  pair?: string; // wormhole pair id
   lane?: string;
   targetLane?: string; // conveyor_switch target
   lock?: number; // lock_moves_remaining (>0 = cannot slide)
@@ -68,6 +74,8 @@ export interface Board {
   /** Side tables survive a galaxy sliding on top of a lane/switch cell. Copy-on-write. */
   conveyors: Map<number, ConveyorState>;
   switches: Map<number, string>;
+  /** Arrow gates, prisms, wormholes, channels and black holes by cell index. Stays put while a galaxy sits on one. */
+  fixtures: Map<number, Cell>;
   moveCount: number;
 }
 
@@ -79,7 +87,7 @@ export interface Move {
   mag: number;
 }
 
-export type Outcome = { kind: 'ongoing' } | { kind: 'won' } | { kind: 'detonated'; pieceId: string };
+export type Outcome = { kind: 'ongoing' } | { kind: 'won' } | { kind: 'detonated'; pieceId: string } | { kind: 'stranded' };
 
 export interface Absorbed {
   catId: number;
@@ -104,6 +112,11 @@ export interface SlideResult {
   wellsConsumed: { col: number; row: number }[];
   conveyorShifts: (Shift & { dir: Dir })[];
   switchesFlipped: { lane: string; dir: Dir }[];
+  /** Galaxies (piece ids) swallowed by a black hole. */
+  destroyed: string[];
+  /** Where the moving unit ended up relative to where it started (a wormhole makes this differ from steps * direction). */
+  dx: number;
+  dy: number;
 }
 
 export interface ResolveResult {
@@ -116,4 +129,5 @@ export interface ResolveResult {
   asteroidShifts: Shift[];
   conveyorShifts: (Shift & { dir: Dir })[];
   switchesFlipped: { lane: string; dir: Dir }[];
+  destroyed: string[];
 }

@@ -1,5 +1,5 @@
 import { COLORS, DIRS, KINDS, CAT_STARRED, CAT_CLEARS_BARRIERS, CAT_HIDDEN, type PackLevel } from '../levels/pack-format';
-import type { Board, Cat, Cell, CellKind, Dir } from './types';
+import { FIXTURE_KINDS, type Board, type Cat, type Cell, type CellKind, type Dir } from './types';
 
 export const idx = (b: Board, col: number, row: number) => row * b.cols + col;
 export const inBounds = (b: Board, col: number, row: number) => col >= 0 && col < b.cols && row >= 0 && row < b.rows;
@@ -33,7 +33,7 @@ export function buildBoard(level: PackLevel): Board {
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push(emptyCell(c, r));
   const board: Board = {
     cols, rows, cells, cats: [], caps: {}, queues: {}, edge: [],
-    conveyors: new Map(), switches: new Map(), moveCount: 0,
+    conveyors: new Map(), switches: new Map(), fixtures: new Map(), moveCount: 0,
   };
 
   for (const p of level.p) {
@@ -52,6 +52,8 @@ export function buildBoard(level: PackLevel): Board {
     if (p.conv !== undefined) cell.conv = DIR_OF(p.conv);
     if (p.lane !== undefined) cell.lane = p.lane;
     if (p.tlane !== undefined) cell.targetLane = p.tlane;
+    if (p.ent !== undefined) cell.ent = DIR_OF(p.ent);
+    if (p.wh !== undefined) cell.pair = p.wh;
     if (p.lock !== undefined) cell.lock = p.lock;
     if (p.clear !== undefined) cell.clear = p.clear;
     if (p.anycat) cell.anyCat = true;
@@ -68,6 +70,7 @@ export function buildBoard(level: PackLevel): Board {
     }
     if (slidable && pieceId !== undefined) board.caps[pieceId] = p.cap ?? 1;
     const i = idx(board, p.c, p.r);
+    if (FIXTURE_KINDS.has(kind) && inBounds(board, p.c, p.r)) board.fixtures.set(i, cell);
     if (kind === 'conveyor' && cell.conv && inBounds(board, p.c, p.r)) board.conveyors.set(i, { dir: cell.conv, lane: cell.lane });
     if (kind === 'conveyor_switch' && cell.targetLane !== undefined && inBounds(board, p.c, p.r)) board.switches.set(i, cell.targetLane);
   }

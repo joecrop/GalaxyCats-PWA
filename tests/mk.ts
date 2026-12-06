@@ -6,7 +6,7 @@ export type P = {
   kind: (typeof KINDS)[number]; c: number; r: number;
   color?: (typeof COLORS)[number]; id?: string; cap?: number; door?: Dir; alldoors?: boolean; q?: string;
   conv?: Dir; lane?: string; tlane?: string; lock?: number; clear?: number; anycat?: boolean; star?: boolean;
-  reveal?: number; fuse?: number; grp?: string; axis?: 'c' | 'r';
+  reveal?: number; fuse?: number; grp?: string; axis?: 'c' | 'r'; ent?: Dir; wh?: string;
 };
 export type T = { c: number; r: number; color: (typeof COLORS)[number]; spawn?: number; star?: boolean; cutter?: boolean; bcolor?: (typeof COLORS)[number] };
 
@@ -32,6 +32,8 @@ export function mk(cols: number, rows: number, pieces: P[], cats: T[] = []): Boa
     if (x.fuse !== undefined) o.fuse = x.fuse;
     if (x.grp) o.grp = x.grp;
     if (x.axis) o.axis = x.axis;
+    if (x.ent) o.ent = dirIdx(x.ent);
+    if (x.wh) o.wh = x.wh;
     return o;
   });
   const level: PackLevel = {

@@ -62,6 +62,34 @@ export function tickFuses(b: Board, galaxies: number): string | undefined {
   return detonated;
 }
 
+/** A galaxy that ends its move on a prism takes the prism's color. */
+export function applyPrisms(b: Board, pieceId: string | undefined) {
+  if (pieceId === undefined || b.fixtures.size === 0) return;
+  for (const c of b.cells) {
+    if (c.pieceId !== pieceId || c.kind !== 'dock') continue;
+    const fx = b.fixtures.get(idx(b, c.col, c.row));
+    if (fx?.kind !== 'prism' || fx.color === undefined) continue;
+    for (const g of b.cells) if (g.pieceId === pieceId) b.cells[idx(b, g.col, g.row)] = { ...g, color: fx.color };
+    return;
+  }
+}
+
+/** True when some remaining cat can never be collected: fewer galaxy slots of its color (and star) are left than cats. */
+export function isStranded(b: Board): boolean {
+  const supply = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const c of b.cells) {
+    if (c.kind !== 'dock' || c.pieceId === undefined || seen.has(c.pieceId)) continue;
+    seen.add(c.pieceId);
+    const k = `${c.color}|${c.starred ? 1 : 0}`;
+    supply.set(k, (supply.get(k) ?? 0) + (b.caps[c.pieceId] ?? 0));
+  }
+  const need = new Map<string, number>();
+  for (const t of b.cats) { const k = `${t.color}|${t.starred ? 1 : 0}`; need.set(k, (need.get(k) ?? 0) + 1); }
+  for (const [k, n] of need) if (n > (supply.get(k) ?? 0)) return true;
+  return false;
+}
+
 /**
  * One player move. Order matches the Swift gameplay path (`LevelRunner.applyCompositeMove`), not the single-move
  * solver path: slide (no removal) -> elevator pickups -> vacate finished galaxies -> counters from the whole move's
@@ -85,6 +113,7 @@ export function applyAndResolveLegs(anchor: { col: number; row: number }, legs: 
   const asteroidShifts: Shift[] = [];
   const conveyorShifts: (Shift & { dir: Dir })[] = [];
   const switchesFlipped: { lane: string; dir: Dir }[] = [];
+  const destroyed: string[] = [];
   let moved = false;
   for (const leg of legs) {
     const slide = applySlide({ col: at.col, row: at.row, dir: leg.dir, mag: leg.mag }, cur, false);
@@ -95,14 +124,16 @@ export function applyAndResolveLegs(anchor: { col: number; row: number }, legs: 
     asteroidShifts.push(...slide.asteroidShifts);
     conveyorShifts.push(...slide.conveyorShifts);
     switchesFlipped.push(...slide.switchesFlipped);
+    destroyed.push(...slide.destroyed);
     const here = pieceId === undefined ? undefined : cur.cells.find(c => c.pieceId === pieceId);
     if (!here) break;
     at = { col: here.col, row: here.row };
   }
   if (!moved) {
-    return { board, legal: false, outcome: board.cats.length === 0 ? { kind: 'won' } : { kind: 'ongoing' }, absorbed: [], removed: [], asteroidShifts: [], conveyorShifts: [], switchesFlipped: [] };
+    return { board, legal: false, outcome: board.cats.length === 0 ? { kind: 'won' } : { kind: 'ongoing' }, absorbed: [], removed: [], asteroidShifts: [], conveyorShifts: [], switchesFlipped: [], destroyed: [] };
   }
   const nb = cur;
+  applyPrisms(nb, pieceId);
   const absorbed: Absorbed[] = [...absorbed0, ...applyElevatorPickups(nb)];
   const removed = removeCompleted(nb);
 
@@ -118,9 +149,10 @@ export function applyAndResolveLegs(anchor: { col: number; row: number }, legs: 
     if (nb.cats.length > 0) detonated = tickFuses(nb, removed.length);
   }
 
-  const base = { board: nb, legal: true, absorbed, removed, asteroidShifts, conveyorShifts, switchesFlipped };
+  const base = { board: nb, legal: true, absorbed, removed, asteroidShifts, conveyorShifts, switchesFlipped, destroyed };
   if (nb.cats.length === 0) return { ...base, outcome: { kind: 'won' } };
   if (detonated !== undefined) return { ...base, outcome: { kind: 'detonated', pieceId: detonated } };
+  if (destroyed.length > 0 && isStranded(nb)) return { ...base, outcome: { kind: 'stranded' } };
   return { ...base, outcome: { kind: 'ongoing' } };
 }
 
@@ -133,7 +165,7 @@ export function applyAndResolveLegs(anchor: { col: number; row: number }, legs: 
 export function applyAndResolveLegacy(move: Move, board: Board): ResolveResult {
   const slide = applySlide(move, board, true);
   if (slide.steps === 0) {
-    return { board, legal: false, outcome: board.cats.length === 0 ? { kind: 'won' } : { kind: 'ongoing' }, absorbed: [], removed: [], asteroidShifts: [], conveyorShifts: [], switchesFlipped: [] };
+    return { board, legal: false, outcome: board.cats.length === 0 ? { kind: 'won' } : { kind: 'ongoing' }, absorbed: [], removed: [], asteroidShifts: [], conveyorShifts: [], switchesFlipped: [], destroyed: [] };
   }
   const nb = slide.board;
   const absorbed: Absorbed[] = [...slide.absorbed, ...applyElevatorPickups(nb)];
@@ -149,7 +181,7 @@ export function applyAndResolveLegacy(move: Move, board: Board): ResolveResult {
   }
   const base = {
     board: nb, legal: true, absorbed, removed: slide.removed, asteroidShifts: slide.asteroidShifts,
-    conveyorShifts: slide.conveyorShifts, switchesFlipped: slide.switchesFlipped,
+    conveyorShifts: slide.conveyorShifts, switchesFlipped: slide.switchesFlipped, destroyed: slide.destroyed,
   };
   if (nb.cats.length === 0) return { ...base, outcome: { kind: 'won' } };
   const pid = tickFuses(nb, slide.removed.length);

@@ -54,7 +54,7 @@ export function solve(initial: Board, opts: SolveOptions = {}): SolveResult {
       for (const move of enumerateLegalMoves(node.board)) {
         const r = applyAndResolve(move, node.board);
         if (r.outcome.kind === 'won') return { outcome: 'solved', path: pathOf(node, move), statesExplored: explored };
-        if (r.outcome.kind === 'detonated') continue;
+        if (r.outcome.kind === 'detonated' || r.outcome.kind === 'stranded') continue;
         const k = stateKey(r.board);
         if (visited.has(k)) continue;
         visited.add(k);
