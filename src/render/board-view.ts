@@ -434,6 +434,15 @@ export class BoardView {
       const hidden = k.hidden && !this.neighbourGalaxyMatches(b, k);
       D.cat(ctx, k, this.px(k.col) + s / 2, this.py(k.row) + s * 0.52, s * 0.66, 1, hidden);
     }
+    // While dragging, cats a galaxy has covered are already gone from the scratch board, but they stay visible
+    // (and on top) until the drag is released, when they fall in.
+    if (this.drag) {
+      const here = new Set(b.cats.map(k => k.id));
+      for (const k of this.drag.before.cats) {
+        if (here.has(k.id) || queued.has(k.id) || k.col < 0 || k.col >= b.cols || k.row < 0 || k.row >= b.rows) continue;
+        D.cat(ctx, k, this.px(k.col) + s / 2, this.py(k.row) + s * 0.52, s * 0.66, 1, false);
+      }
+    }
 
     // absorbing cats: whole and on top while the galaxy arrives, then they fall in
     for (const g of this.ghosts) {
