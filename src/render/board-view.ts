@@ -48,7 +48,7 @@ export class BoardView {
   private shake: { col: number; row: number; t0: number } | null = null;
   private slideAnim: { cells: Map<number, [number, number]>; t0: number; dur: number } | null = null;
   private ghosts: Ghost[] = [];
-  private ghostPieces: { cells: Cell[]; bx: number; by: number; dx: number; dy: number; t0: number }[] = [];
+  private ghostPieces: { cells: Cell[]; bx: number; by: number; dx: number; dy: number; t0: number; hold: number }[] = [];
   private sparks: Spark[] = [];
   /** Cats the dragged galaxy has already taken (before release): when their fall began, and whether the sparks fired. */
   private dragAbsorb = new Map<number, { t0: number; sparked: boolean }>();
@@ -292,7 +292,10 @@ export class BoardView {
 
     // A galaxy that filled up disappears: keep drawing it, sliding into place, fading out.
     const vanished = before.cells.filter(c => c.kind === 'dock' && c.pieceId !== undefined && vanishedIds.has(c.pieceId));
-    if (vanished.length) this.ghostPieces.push({ cells: vanished, bx: vx, by: vy, dx: mx - vx, dy: my - vy, t0: now });
+    // A galaxy an elevator cat is hopping into stays until the cat is inside.
+    const fromLift = r.absorbed.some(a => [...before.cells, ...before.edge].some(c => c.queueId !== undefined && (before.queues[c.queueId] ?? []).includes(a.catId)));
+    const hold = fromLift ? SLIDE_MS + (ridden ? 160 : 0) + ABSORB_MS * 0.9 : 0;
+    if (vanished.length) this.ghostPieces.push({ cells: vanished, bx: vx, by: vy, dx: mx - vx, dy: my - vy, t0: now, hold });
 
     const wait = SLIDE_MS + (ridden ? 160 : 0);
     for (const a of r.absorbed) this.addAbsorb(a, before, now, wait, early.get(a.catId));
@@ -354,7 +357,7 @@ export class BoardView {
     this.draw(now);
     if (this.slideAnim && now - this.slideAnim.t0 >= this.slideAnim.dur) this.slideAnim = null;
     this.ghosts = this.ghosts.filter(g => now - g.t0 < g.delay + ABSORB_MS);
-    this.ghostPieces = this.ghostPieces.filter(g => now - g.t0 < ABSORB_MS);
+    this.ghostPieces = this.ghostPieces.filter(g => now - g.t0 < g.hold + ABSORB_MS);
     this.sparks = this.sparks.filter(s => now - s.t0 < 520);
     if (this.shake && now - this.shake.t0 > 320) this.shake = null;
     if (this.animating(now) || this.idleCats()) this.kick();
@@ -452,7 +455,7 @@ export class BoardView {
     for (const c of ordered) this.drawGalaxyCell(ctx, c, byPiece.get(c.pieceId ?? '') ?? [c], offsetOf(c), b);
 
     for (const gp of this.ghostPieces) {
-      const p = (now - gp.t0) / ABSORB_MS;
+      const p = Math.max(0, (now - gp.t0 - gp.hold) / ABSORB_MS);
       ctx.save();
       ctx.globalAlpha = 1 - this.ease(p);
       for (const c of gp.cells) {
