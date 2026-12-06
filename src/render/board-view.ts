@@ -309,7 +309,7 @@ export class BoardView {
     const cat = before.cats.find(c => c.id === a.catId);
     if (!cat) return;
     const b = this.game.board;
-    let tx = 0, ty = 0.12;
+    let tx = 0, ty = 0.12, found = false;
     // An elevator cat has a whole cell to cross: it walks right into the galaxy cell at its door before it fades.
     const lift = [...before.cells, ...before.edge].find(c => c.queueId !== undefined && (before.queues[c.queueId] ?? []).includes(a.catId));
     const reach = lift ? 1 : 0.5;
@@ -319,8 +319,11 @@ export class BoardView {
       const nc = a.col + d[0], nr = a.row + d[1];
       if (nc < 0 || nr < 0 || nc >= b.cols || nr >= b.rows) continue;
       const cell = b.cells[idx(b, nc, nr)];
-      if (cell && cell.kind === 'dock' && cell.color === a.color) { tx = d[0] * reach; ty = d[1] * reach; break; }
+      if (cell && cell.kind === 'dock' && cell.color === a.color) { tx = d[0] * reach; ty = d[1] * reach; found = true; break; }
     }
+    // The galaxy this cat filled is already gone from the board (it was the last cat it needed), but the cat still
+    // walks in through the elevator's door.
+    if (!found && lift && !lift.allDoors && doors.length) { tx = DELTA[doors[0]!][0] * reach; ty = DELTA[doors[0]!][1] * reach; }
     if (early) {
       // Already falling since mid-drag: carry on from there rather than starting over.
       if (now - early.t0 < ABSORB_MS) this.ghosts.push({ cat, col: a.col, row: a.row, t0: early.t0, delay: 0, tx, ty, spin: (a.catId % 2 ? 1 : -1) * 0.7 });
