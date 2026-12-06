@@ -4,6 +4,7 @@ import { downloadAll } from '../levels/loader';
 import type { PackIndex } from '../levels/pack-format';
 import { exportSave, firstOpenIndex, freshSave, importSave, totalStars, type SaveData } from '../systems/save';
 import { sfx } from '../systems/audio';
+import { haptic } from '../systems/haptics';
 import { MECHANIC_CARDS, SECTION_STARTS, type MechanicKey } from '../levels/mechanics';
 
 const PAGE = 60;
@@ -122,6 +123,7 @@ function Settings({ save, setSave, close }: { save: SaveData; setSave(s: SaveDat
         <label class="row"><span>Music</span><input type="checkbox" checked={save.settings.music} onChange={() => toggle('music')} /></label>
         <label class="row"><span>Sound effects</span><input type="checkbox" checked={save.settings.sound} onChange={() => toggle('sound')} /></label>
         <label class="row"><span>Vibration</span><input type="checkbox" checked={save.settings.haptics} onChange={() => toggle('haptics')} /></label>
+        <button class="btn" onClick={() => { haptic(true, 'collect'); setMsg('Sent a test tap. If you felt nothing, this phone or browser blocks web haptics.'); }}>Test vibration</button>
         <button class="btn" onClick={() => void doDownload()} disabled={!!dl}>
           {dl ? `Saving… ${dl[0]}/${dl[1]}` : 'Save all levels for offline'}
         </button>
