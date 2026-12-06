@@ -307,11 +307,16 @@ export class BoardView {
     if (!cat) return;
     const b = this.game.board;
     let tx = 0, ty = 0.12;
-    for (const d of Object.values(DELTA)) {
+    // An elevator cat has a whole cell to cross: it walks right into the galaxy cell at its door before it fades.
+    const lift = [...before.cells, ...before.edge].find(c => c.queueId !== undefined && (before.queues[c.queueId] ?? []).includes(a.catId));
+    const reach = lift ? 1 : 0.5;
+    const doors = lift ? (lift.allDoors ? Object.keys(DELTA) : lift.door ? [lift.door] : []) as Dir[] : [];
+    const dirs = [...doors.map(k => DELTA[k]), ...Object.values(DELTA)];
+    for (const d of dirs) {
       const nc = a.col + d[0], nr = a.row + d[1];
       if (nc < 0 || nr < 0 || nc >= b.cols || nr >= b.rows) continue;
       const cell = b.cells[idx(b, nc, nr)];
-      if (cell && cell.kind === 'dock' && cell.color === a.color) { tx = d[0] * 0.5; ty = d[1] * 0.5; break; }
+      if (cell && cell.kind === 'dock' && cell.color === a.color) { tx = d[0] * reach; ty = d[1] * reach; break; }
     }
     if (early) {
       // Already falling since mid-drag: carry on from there rather than starting over.
