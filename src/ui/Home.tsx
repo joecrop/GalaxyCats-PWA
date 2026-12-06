@@ -1,3 +1,4 @@
+import { Star } from './Star';
 import { useRef, useState } from 'preact/hooks';
 import { downloadAll } from '../levels/loader';
 import type { PackIndex } from '../levels/pack-format';
@@ -23,7 +24,7 @@ export function Home({ index, save, setSave, open }: Props) {
         <h1 class="logo">Galaxy Cats</h1>
         <button class="icon-btn" aria-label="Settings" onClick={() => setSettings(true)}>⚙</button>
       </header>
-      <p class="muted center-text">{done} of {index.total} cleared · ★ {totalStars(save)}</p>
+      <p class="muted center-text">{done} of {index.total} cleared · <Star size="1em" /> {totalStars(save)}</p>
       <button class="btn big" onClick={() => { sfx(save.settings.sound, 'tap'); open(current); }}>
         {done === 0 ? 'Start' : 'Continue'} · Level {current + 1}
       </button>
@@ -48,7 +49,7 @@ export function Home({ index, save, setSave, open }: Props) {
               onClick={() => open(i)}
             >
               <span class="n">{i + 1}</span>
-              <span class="s">{stars ? '★'.repeat(stars) : skipped ? 'skipped' : locked ? '🔒' : ''}</span>
+              <span class="s">{stars ? Array.from({ length: stars }, () => <Star size="0.8rem" />) : skipped ? 'skipped' : locked ? '🔒' : ''}</span>
             </button>
           );
         })}

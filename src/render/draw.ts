@@ -2,6 +2,7 @@
 import type { Cat, Cell, Dir } from '../engine/types';
 import { colorCss, rgbOf, shade } from './palette';
 import { drawCatSprite } from './cat-sprites';
+import { asteroidShaded, cloakedOrb, cometIce, dustMotes, fuseRing, glossyStar, lockBubble, wallHull, wellInflow } from './art';
 
 const TAU = Math.PI * 2;
 
@@ -24,19 +25,9 @@ export function text(ctx: CanvasRenderingContext2D, str: string, cx: number, cy:
   ctx.fillText(str, cx, cy);
 }
 
-export function star(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, fill: string, stroke = 'rgba(0,0,0,0.55)') {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const rad = i % 2 === 0 ? r : r * 0.42;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
-  }
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.lineWidth = Math.max(1, r * 0.18);
-  ctx.strokeStyle = stroke;
-  ctx.stroke();
+/** Gold star badge. Colours are fixed (glossy gold); the arguments keep the old call shape. */
+export function star(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, _fill?: string, _stroke?: string) {
+  glossyStar(ctx, cx, cy, r);
 }
 
 export function badge(ctx: CanvasRenderingContext2D, n: number | string, cx: number, cy: number, r: number, fill = 'rgba(0,0,0,0.72)', fg = '#fff') {
@@ -311,18 +302,11 @@ export function galaxyDecor(ctx: CanvasRenderingContext2D, c: Cell, x: number, y
     arrow(ctx, x + s / 2 + dx, y + s / 2 + dy, s * 0.26, dirB, 'rgba(255,255,255,0.8)');
   }
   if (c.fuse) {
-    ctx.beginPath();
-    ctx.arc(x + s / 2, y + s / 2, s * 0.42, 0, TAU);
-    ctx.strokeStyle = 'rgba(255,115,25,0.95)';
-    ctx.lineWidth = s * 0.07;
-    ctx.stroke();
+    fuseRing(ctx, x + s / 2, y + s / 2, s * 0.42, s, c.fuse);
     badge(ctx, c.fuse, x + s * 0.2, y + s * 0.8, s * 0.16, 'rgba(10,10,10,0.88)', '#ffcc4d');
   }
   if (c.lock && c.lock > 0) {
-    ctx.fillStyle = 'rgba(15,15,30,0.55)';
-    roundRect(ctx, x + s * 0.06, y + s * 0.06, s * 0.88, s * 0.88, s * 0.2);
-    ctx.fill();
-    text(ctx, '🔒', x + s / 2, y + s * 0.45, s * 0.42, '#fff');
+    lockBubble(ctx, x, y, s);
     badge(ctx, c.lock, x + s * 0.5, y + s * 0.8, s * 0.17);
   }
   if (showCap && cap !== undefined && cap > 0 && !(c.lock && c.lock > 0)) {
@@ -331,60 +315,15 @@ export function galaxyDecor(ctx: CanvasRenderingContext2D, c: Cell, x: number, y
 }
 
 export function comet(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
-  const cx = x + s / 2, cy = y + s / 2;
-  const g = ctx.createRadialGradient(cx - s * 0.08, cy - s * 0.08, s * 0.04, cx, cy, s * 0.4);
-  g.addColorStop(0, 'rgba(235,248,255,1)');
-  g.addColorStop(1, 'rgba(120,175,230,1)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.36, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = s * 0.04;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(115,180,230,0.9)';
-  ctx.beginPath();
-  ctx.moveTo(cx - s * 0.18, cy - s * 0.05);
-  ctx.lineTo(cx - s * 0.02, cy + s * 0.12);
-  ctx.moveTo(cx + s * 0.05, cy - s * 0.18);
-  ctx.lineTo(cx + s * 0.16, cy);
-  ctx.stroke();
+  cometIce(ctx, x, y, s);
 }
 
 export function wall(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
-  const pad = s * 0.04;
-  ctx.fillStyle = '#4b4b57';
-  roundRect(ctx, x + pad, y + pad, s - pad * 2, s - pad * 2, s * 0.1);
-  ctx.fill();
-  ctx.strokeStyle = '#2b2b33';
-  ctx.lineWidth = s * 0.05;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  ctx.lineWidth = s * 0.03;
-  ctx.beginPath();
-  ctx.moveTo(x + s * 0.15, y + s * 0.5);
-  ctx.lineTo(x + s * 0.85, y + s * 0.5);
-  ctx.moveTo(x + s * 0.5, y + s * 0.15);
-  ctx.lineTo(x + s * 0.5, y + s * 0.5);
-  ctx.moveTo(x + s * 0.3, y + s * 0.5);
-  ctx.lineTo(x + s * 0.3, y + s * 0.85);
-  ctx.moveTo(x + s * 0.7, y + s * 0.5);
-  ctx.lineTo(x + s * 0.7, y + s * 0.85);
-  ctx.stroke();
+  wallHull(ctx, x, y, s);
 }
 
 export function dust(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, seed: number) {
-  ctx.fillStyle = 'rgba(107,92,117,0.85)';
-  roundRect(ctx, x + s * 0.06, y + s * 0.06, s * 0.88, s * 0.88, s * 0.3);
-  ctx.fill();
-  let h = seed * 9301 + 49297;
-  const rnd = () => ((h = (h * 9301 + 49297) % 233280) / 233280);
-  ctx.fillStyle = 'rgba(199,184,158,0.9)';
-  for (let i = 0; i < 16; i++) {
-    ctx.beginPath();
-    ctx.arc(x + s * (0.15 + rnd() * 0.7), y + s * (0.15 + rnd() * 0.7), s * (0.015 + rnd() * 0.03), 0, TAU);
-    ctx.fill();
-  }
+  dustMotes(ctx, x, y, s, seed);
 }
 
 export function barrier(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: number, s: number, t: number) {
@@ -403,48 +342,22 @@ export function barrier(ctx: CanvasRenderingContext2D, c: Cell, x: number, y: nu
   }
   ctx.setLineDash([]);
   if (c.clear) badge(ctx, c.anyCat ? `${c.clear}` : String(c.clear), x + s * 0.8, y + s * 0.2, s * 0.16, 'rgba(0,0,0,0.75)');
-  if (c.anyCat) text(ctx, '🛡', x + s * 0.28, y + s * 0.72, s * 0.3, '#fff');
+  if (c.anyCat) {
+    const sx = x + s * 0.28, sy = y + s * 0.72, k = s * 0.17;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - k); ctx.lineTo(sx + k * 0.9, sy - k * 0.6); ctx.lineTo(sx + k * 0.75, sy + k * 0.3); ctx.quadraticCurveTo(sx, sy + k * 1.15, sx, sy + k * 1.15);
+    ctx.quadraticCurveTo(sx, sy + k * 1.15, sx - k * 0.75, sy + k * 0.3); ctx.lineTo(sx - k * 0.9, sy - k * 0.6); ctx.closePath();
+    ctx.fillStyle = 'rgba(210,225,255,0.95)'; ctx.fill();
+    ctx.lineWidth = Math.max(1, s * 0.025); ctx.strokeStyle = 'rgba(40,50,90,0.9)'; ctx.stroke();
+  }
 }
 
-export function asteroid(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, anchor: boolean) {
-  const cx = x + s / 2, cy = y + s / 2;
-  ctx.beginPath();
-  const pts = 9;
-  for (let i = 0; i < pts; i++) {
-    const a = (i / pts) * TAU;
-    const r = s * (0.34 + 0.07 * Math.sin(i * 2.3 + 1));
-    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-  }
-  ctx.closePath();
-  ctx.fillStyle = anchor ? '#5c5a63' : '#a86b40';
-  ctx.fill();
-  ctx.strokeStyle = anchor ? '#2e2c34' : '#59331a';
-  ctx.lineWidth = s * 0.05;
-  ctx.stroke();
-  ctx.fillStyle = anchor ? 'rgba(255,255,255,0.12)' : 'rgba(210,180,148,0.55)';
-  ctx.beginPath();
-  ctx.arc(cx - s * 0.1, cy - s * 0.08, s * 0.08, 0, TAU);
-  ctx.fill();
-  if (anchor) {
-    ctx.strokeStyle = 'rgba(212,170,12,0.8)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, s * 0.4, 0, TAU);
-    ctx.stroke();
-  }
+export function asteroid(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, anchor: boolean, seed = 0) {
+  asteroidShaded(ctx, x, y, s, anchor, seed);
 }
 
 export function well(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
-  const cx = x + s / 2, cy = y + s / 2;
-  const g = ctx.createRadialGradient(cx, cy, s * 0.04, cx, cy, s * 0.4);
-  g.addColorStop(0, '#0a0810');
-  g.addColorStop(1, '#2a1a4a');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.4, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(128,87,189,0.85)';
-  ctx.lineWidth = s * 0.05;
-  ctx.stroke();
+  wellInflow(ctx, x, y, s);
 }
 
 export function conveyor(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: Dir) {
@@ -500,6 +413,12 @@ export function cat(ctx: CanvasRenderingContext2D, k: Cat, cx: number, cy: numbe
   ctx.save();
   ctx.globalAlpha = alpha;
   const r = size / 2;
+  if (hiddenColor) {
+    cloakedOrb(ctx, cx, cy + size * 0.05, size);
+    cat_badges(ctx, k, cx, cy, r);
+    ctx.restore();
+    return;
+  }
   if (!hiddenColor && drawCatSprite(ctx, k.color, k.id, performance.now(), cx, cy + size * 0.62, size * 1.3)) {
     cat_badges(ctx, k, cx, cy, r);
     ctx.restore();

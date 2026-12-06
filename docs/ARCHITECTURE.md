@@ -81,3 +81,6 @@ Cats are painted helmet-kitten sprites, not vector shapes. `public/cats/helm-atl
 ## Absorb animation
 
 When a galaxy takes a cat, the cat stays at full size and drawn above the galaxy while the galaxy slides in, then falls into the nearest matching galaxy cell: it drifts toward it with an accelerating ease, shrinks, spins slightly, fades in the last 30 %, and a spark burst fires at that moment (`addAbsorb` in `board-view.ts`).
+
+## Board pieces (art.ts)
+Animated procedural art for walls (hull plating), frozen comets (ice), asteroids (shaded rock), gravity wells (inflow spiral), cosmic dust (drifting motes), supernova fuse (countdown ring), locks (force bubble), hidden cats (cloaked orb) and the star badge (glossy star) lives in `src/render/art.ts`. `BoardView.draw` calls `setClock(now)` once per frame so the piece functions animate without a time argument; `draw.ts` wraps them with the old signatures. HUD, result and level-list stars use the SVG `src/ui/Star.tsx`.

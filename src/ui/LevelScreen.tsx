@@ -4,6 +4,7 @@ import { loadLevel } from '../levels/loader';
 import { detectMechanics, MECHANIC_CARDS, type MechanicKey } from '../levels/mechanics';
 import type { PackLevel } from '../levels/pack-format';
 import { BoardView } from '../render/board-view';
+import { Star } from './Star';
 import { sfx } from '../systems/audio';
 import { haptic } from '../systems/haptics';
 import type { Settings } from '../systems/save';
@@ -105,7 +106,7 @@ function Play({ level, ...p }: Props & { level: PackLevel }) {
           <div class="hud-sub">Moves {game.moves} · Par {level.par}</div>
         </div>
         <div class="pips" aria-label={`${pace} stars at this pace`}>
-          {[1, 2, 3].map(n => <span class={n <= pace ? 'on' : ''}>★</span>)}
+          {[1, 2, 3].map(n => <Star on={n <= pace} size="1.1rem" />)}
         </div>
       </header>
       <div class="board-host"><canvas ref={canvas} /></div>
@@ -143,7 +144,7 @@ function Play({ level, ...p }: Props & { level: PackLevel }) {
         <div class="overlay">
           <div class="sheet">
             <h2>Level clear!</h2>
-            <div class="big-stars">{[1, 2, 3].map(n => <span class={n <= game.stars ? 'on' : ''}>★</span>)}</div>
+            <div class="big-stars">{[1, 2, 3].map(n => <Star on={n <= game.stars} size="2.6rem" />)}</div>
             <p class="muted center-text">
               {game.moves} moves · par {level.par}
               {game.stars < 3 && starsFor(level, game.moves) < 3 ? ` · ${best} for three stars` : ''}

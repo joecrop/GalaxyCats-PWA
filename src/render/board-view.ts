@@ -1,4 +1,5 @@
 // Canvas board: layout, drawing, drag-to-slide input, and move animations. Owns no game rules; it asks the engine.
+import { setClock } from './art';
 import { catSpritesReady, loadCatSprites, onCatSpritesReady } from './cat-sprites';
 import { idx, isSlidable } from '../engine/board';
 import type { Game } from '../engine/game';
@@ -341,6 +342,7 @@ export class BoardView {
 
   private draw(now: number) {
     this.clock = now;
+    setClock(now);
     const ctx = this.ctx;
     const b = this.drag?.board ?? this.game.board;
     const s = this.cs;
@@ -393,8 +395,8 @@ export class BoardView {
         case 'wall': D.wall(ctx, x, y, s); break;
         case 'cosmic_dust': D.dust(ctx, x, y, s, c.col * 31 + c.row * 17); break;
         case 'forcefield': this.hasBarriers = true; D.barrier(ctx, c, x, y, s, now); break;
-        case 'drift_asteroid': { const [ox, oy] = offsetOf(c); D.asteroid(ctx, x + ox * s, y + oy * s, s, false); break; }
-        case 'anchor_asteroid': D.asteroid(ctx, x, y, s, true); break;
+        case 'drift_asteroid': { const [ox, oy] = offsetOf(c); D.asteroid(ctx, x + ox * s, y + oy * s, s, false, c.col * 7 + c.row * 3); break; }
+        case 'anchor_asteroid': D.asteroid(ctx, x, y, s, true, c.col * 7 + c.row * 3); break;
         case 'drift_well': D.well(ctx, x, y, s); break;
         case 'queue_entrance': D.elevator(ctx, c, x, y, s, (b.queues[c.queueId ?? ''] ?? []).map(id => catById.get(id)!).filter(Boolean)); break;
         default: break;
