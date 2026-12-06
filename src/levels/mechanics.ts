@@ -69,3 +69,24 @@ export function detectMechanics(level: PackLevel): MechanicKey[] {
   if ([...perGroup.values()].some(n => n >= 2)) found.add('binaryGalaxies');
   return ORDER.filter(k => found.has(k));
 }
+
+/**
+ * Level-select sections: the 0-based track position where each mechanic first appears (verified against the level
+ * packs in tests/sections.test.ts). Section 0 is always the opening "Basics".
+ */
+export const SECTION_STARTS: readonly { at: number; keys: MechanicKey[] }[] = [
+  { at: 32, keys: ['censusSpire'] },
+  { at: 64, keys: ['asteroid'] },
+  { at: 96, keys: ['conveyor'] },
+  { at: 171, keys: ['solarWindLock'] },
+  { at: 194, keys: ['binaryGalaxies'] },
+  { at: 237, keys: ['disguisedColor'] },
+  { at: 256, keys: ['lockedDock'] },
+  { at: 271, keys: ['frozenComet'] },
+  { at: 373, keys: ['tractorTether', 'sweeperCutter'] },
+  { at: 442, keys: ['veiledGalaxy'] },
+  { at: 568, keys: ['shieldBulkhead'] },
+  { at: 613, keys: ['supernovaCore'] },
+  { at: 688, keys: ['cosmicDust'] },
+  { at: 1139, keys: ['debrisField'] },
+];

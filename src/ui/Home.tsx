@@ -4,6 +4,7 @@ import { downloadAll } from '../levels/loader';
 import type { PackIndex } from '../levels/pack-format';
 import { exportSave, firstOpenIndex, freshSave, importSave, totalStars, type SaveData } from '../systems/save';
 import { sfx } from '../systems/audio';
+import { MECHANIC_CARDS, SECTION_STARTS, type MechanicKey } from '../levels/mechanics';
 
 const PAGE = 60;
 
@@ -14,6 +15,7 @@ export function Home({ index, save, setSave, open }: Props) {
   const current = firstOpenIndex(ids, save);
   const [page, setPage] = useState(Math.floor(current / PAGE));
   const [settings, setSettings] = useState(false);
+  const [card, setCard] = useState<MechanicKey[] | null>(null);
   const pages = Math.ceil(index.total / PAGE);
   const start = page * PAGE;
   const done = Object.keys(save.stars).length;
@@ -41,7 +43,14 @@ export function Home({ index, save, setSave, open }: Props) {
           const stars = save.stars[id] ?? 0;
           const skipped = !!save.skipped[id];
           const locked = i > current;
-          return (
+          const sec = SECTION_STARTS.find(x => x.at === i);
+          return (<>
+            {(sec || k === 0) && (
+              <div key={`sec${i}`} class="section">
+                <span class="section-name">{sec ? sec.keys.map(m => MECHANIC_CARDS[m].title).join(' + ') : 'Basics'}</span>
+                {sec && !locked && <button class="icon-btn" aria-label="Show tip" onClick={() => setCard(sec.keys)}>?</button>}
+              </div>
+            )}
             <button
               key={id}
               class={`lvl${locked ? ' locked' : ''}${i === current ? ' current' : ''}${stars ? ' done' : ''}${skipped ? ' skipped' : ''}`}
@@ -51,9 +60,23 @@ export function Home({ index, save, setSave, open }: Props) {
               <span class="n">{i + 1}</span>
               <span class="s">{stars ? Array.from({ length: stars }, () => <Star size="0.8rem" />) : skipped ? 'skipped' : locked ? '🔒' : ''}</span>
             </button>
-          );
+          </>);
         })}
       </div>
+      {card && (
+        <div class="overlay" onClick={() => setCard(null)}>
+          <div class="sheet card" onClick={e => e.stopPropagation()}>
+            {card.map(m => (
+              <div key={m}>
+                <div class="lumen">Captain Lumen</div>
+                <h2>{MECHANIC_CARDS[m].title}</h2>
+                <p>{MECHANIC_CARDS[m].body}</p>
+              </div>
+            ))}
+            <button class="btn primary" onClick={() => setCard(null)}>Got it</button>
+          </div>
+        </div>
+      )}
       {settings && <Settings save={save} setSave={setSave} close={() => setSettings(false)} />}
     </div>
   );
