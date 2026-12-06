@@ -26,7 +26,11 @@ export function App() {
   const [updateReady, setUpdateReady] = useState(false);
   const updateSW = useRef<((reload?: boolean) => Promise<void>) | null>(null);
 
-  const setSave = (next: SaveData) => { setSaveState(next); writeSave(localStorage, next); };
+  // Always updates from the latest save: callbacks held by a long-lived level screen must not overwrite newer state
+  // (a stale win used to wipe the intro cards already seen).
+  const saveRef = useRef(save);
+  const setSave = (next: SaveData) => { saveRef.current = next; setSaveState(next); writeSave(localStorage, next); };
+  const update = (fn: (s: SaveData) => SaveData) => setSave(fn(saveRef.current));
 
   const tryLoad = () => loadIndex().then(setIndex, e => setError(String(e?.message ?? e)));
   useEffect(() => { void tryLoad(); }, []);
@@ -78,10 +82,10 @@ export function App() {
           levelId={ids[route.i]!}
           seen={save.seen}
           settings={save.settings}
-          onSeen={k => setSave(markSeen(save, k))}
-          onWin={(id, stars) => setSave(recordWin(save, id, stars))}
+          onSeen={k => update(s => markSeen(s, k))}
+          onWin={(id, stars) => update(s => recordWin(s, id, stars))}
           onSkip={id => {
-            const next = recordSkip(save, id);
+            const next = recordSkip(saveRef.current, id);
             setSave(next);
             const open = firstOpenIndex(ids, next);
             setRoute(route.i + 1 < index.total ? { name: 'level', i: Math.min(route.i + 1, open) } : { name: 'home' });
