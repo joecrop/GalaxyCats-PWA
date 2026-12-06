@@ -4,7 +4,9 @@
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: #0b0b1f; color-scheme: dark; overscroll-behavior: none; }
 html, body, #app { height: 100%; margin: 0; }
+body { overscroll-behavior: none; }
 body {
   background: radial-gradient(120% 90% at 50% 0%, var(--bg1), var(--bg0) 70%) fixed;
   color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
